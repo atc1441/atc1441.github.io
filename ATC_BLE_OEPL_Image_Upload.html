@@ -2532,6 +2532,7 @@
         }
 
         function resetVariables() {
+            bleIdleStop();
             forgetTagFacts();
             gattServer = null;
             Theservice = null;
@@ -2660,6 +2661,7 @@
             const payloadHex = cmdTXT.substring(4);
             const logPayload = payloadHex.length > 40 ? payloadHex.substring(0, 40) + '...' : payloadHex;
             addLog(`CMD> ${commandIdHex} Payload: ${logPayload} (${payloadHex.length / 2}B)`);
+            bleIdleTouch();
             // AvailDataInfo starts an image, firmware or NDEF transfer. Noted
             // so the live tail stands aside while one runs - bleXferTouch().
             if (commandIdHex === '0064') bleXferTouch();
@@ -3029,10 +3031,35 @@
             }, 4200);
         }
 
-        /** Called when the tag refuses a command it does not know. */
+        /** Called when the tag refuses a command it does not know.
+         *
+         * A refusal does not say what it refused: the tag sends 0xFFFF and
+         * nothing else. Which request it belongs to has to be worked out from
+         * what was asked, and doing that by a fixed order of features was
+         * wrong the moment more than one readout was in flight - which is
+         * every connection, where four commands go out together.
+         *
+         * A tag answers in the order it was asked, so a refusal belongs to
+         * the request that has been outstanding the longest. That also keeps
+         * the refusal of one readout from being charged to another: an RTL
+         * display refuses the protection read and the tag-info read, and the
+         * second refusal used to land on "this display cannot report its
+         * image" - while the display was answering that very command
+         * correctly in the packet after it.
+         */
         function featureRefused() {
             const now = Date.now();
-            if (sysInfoAskedAt && now - sysInfoAskedAt < 4000) {
+            const waiting = [];
+            const add = (at, apply) => {
+                if (at && now - at < 4000) waiting.push({ at: at, apply: apply });
+            };
+            add(protAskedAt, () => {
+                protAskedAt = 0;
+                protUnsupported = true;
+                addLog('Protection: this firmware does not have the protection ' +
+                    'commands (0x0020); nothing else is affected.');
+            });
+            add(sysInfoAskedAt, () => {
                 sysInfoAskedAt = 0;
                 sysInfoUnsupported = true;
                 sysInfoSeen = true;
@@ -3041,26 +3068,26 @@
                     'this firmware does not have the readout command';
                 addLog('Tag info: this firmware predates the readout command ' +
                     '(0x0021); nothing else is affected.');
-                return true;
-            }
-            if (shownImgAskedAt && now - shownImgAskedAt < 4000) {
+            });
+            add(shownImgAskedAt, () => {
                 shownImgAskedAt = 0;
                 shownImgUnsupported = true;
                 shownImgCompare();
                 addLog('Shown image: this firmware predates the command that ' +
                     'reports it (0x0023); uploading is unaffected.');
-                return true;
-            }
-            if (tagLogArmedAt && now - tagLogArmedAt < 4000) {
+            });
+            add(tagLogArmedAt, () => {
                 tagLogArmedAt = 0;
                 tagLogUnsupported = true;
                 tagLogStop();
                 tagLogSetState('this firmware cannot stream its log');
                 addLog('Tag log: this firmware predates the log stream ' +
                     'command (0x0022); the box will stay quiet.');
-                return true;
-            }
-            return false;
+            });
+            if (!waiting.length) return false;
+            waiting.sort((a, b) => a.at - b.at);
+            waiting[0].apply();
+            return true;
         }
 
         function sysInfoParse(b) {
@@ -3449,8 +3476,16 @@
         // every button enabled, which made "Unlock" look like a thing worth
         // pressing on a tag that has no PIN.
         let protState = null;
+        // When the protection readout was last asked for, and whether this
+        // firmware has the command at all. Tracked like the other readouts
+        // because a refusal has to be charged to the request it belongs to,
+        // see featureRefused(). Untracked, its refusal was charged to another
+        // readout instead - which is how a display that answers "what is on
+        // your panel" perfectly well ended up marked as unable to.
+        let protAskedAt = 0;
+        let protUnsupported = false;
 
-        function readProtection() { sendcmd('0020'); }
+        function readProtection() { protAskedAt = Date.now(); sendcmd('0020'); }
 
         // Anything that changes the protection state is followed by a read of
         // it, because the tag does not announce the change and the page would
@@ -4264,6 +4299,10 @@
                     break;
                 }
                 case "00D5":
+                    // An answer settles it, whatever a refusal was charged to
+                    // this readout before. See featureRefused().
+                    sysInfoAskedAt = 0;
+                    sysInfoUnsupported = false;
                     sysInfoReply(hexToBytes(payloadHex));
                     break;
                 // BLE_CMD_ACK_IMG_VER: [0..7] dataVer little end first,
@@ -4275,6 +4314,8 @@
                         break;
                     }
                     shownImgAskedAt = 0;
+                    // The display just reported it, so it can report it.
+                    shownImgUnsupported = false;
                     const verLE = payloadHex.substring(0, 16).toUpperCase();
                     const crc = p[8] | (p[9] << 8);
                     const own = crc16Ccitt(p.slice(0, 8));
@@ -4290,10 +4331,13 @@
                     break;
                 }
                 case "00D6":
+                    tagLogUnsupported = false;
                     tagLogData(hexToBytes(payloadHex));
                     break;
                 case "00D4": {
                     // [has_pin][locked][nfc_cmds_enabled][idle_relock_s]
+                    protAskedAt = 0;
+                    protUnsupported = false;
                     const p = hexToBytes(payloadHex);
                     if (p.length >= 4) {
                         protState = {
@@ -4360,10 +4404,10 @@
                     // once here turns that into an automatic unlock instead
                     // of a mystery; the answer either says "not locked", and
                     // nothing more happens, or it unlocks above.
-                    if (!protectionAsked) {
+                    if (!protectionAsked && !protUnsupported) {
                         protectionAsked = true;
                         setTimeout(() => { protectionAsked = false; }, 3000);
-                        sendcmd('0020');
+                        readProtection();
                     }
                     break;
                 default:
@@ -4380,6 +4424,7 @@
         function bleNotificationHandler(event) {
             const value = event.target.value;
             if (!value || value.byteLength === 0) return;
+            bleIdleTouch();
             const hexString = bytesToHex(value.buffer);
             addLog("BLE< " + hexString);
             img_state_handle(hexString);
@@ -5348,8 +5393,57 @@
          */
         let bleGeneration = 0;
 
+        // ------------------------------------------------------------------
+        // An idle connection.
+        //
+        // A link nobody is using is not free: the tag wakes for every
+        // connection event for as long as the connection is up, many times a
+        // second, whether anything is being asked of it or not. A browser tab
+        // left open therefore keeps a battery powered display awake for as
+        // long as it is open - and the tag cannot tell "still needed" from
+        // "forgotten", so this page has to.
+        //
+        // Three minutes without a single command sent or answer received and
+        // the page lets the tag go. Nothing is lost by it: the tag has been
+        // advertising the whole time and Connect is one press away.
+        //
+        // Measured on BLE traffic, not on mouse movement. Drawing on the
+        // canvas or typing in a field does not need the tag at all, and the
+        // things that do - a readout, an upload, the log stream - are traffic
+        // by themselves and hold the connection open for as long as they run.
+        const BLE_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
+        const BLE_IDLE_CHECK_MS = 15 * 1000;
+        let bleIdleAt = 0;
+        let bleIdleTimer = null;
+
+        function bleIdleTouch() { bleIdleAt = Date.now(); }
+
+        function bleIdleStop() {
+            if (bleIdleTimer) { clearInterval(bleIdleTimer); bleIdleTimer = null; }
+        }
+
+        function bleIdleStart() {
+            bleIdleTouch();
+            if (bleIdleTimer) return;
+            bleIdleTimer = setInterval(() => {
+                // Nothing to watch any more, and nothing to do about it: the
+                // link went away on its own.
+                if (!bleDevice || !bleDevice.gatt || !bleDevice.gatt.connected) {
+                    bleIdleStop();
+                    return;
+                }
+                if (Date.now() - bleIdleAt < BLE_IDLE_TIMEOUT_MS) return;
+                addLog('Idle for ' + Math.round(BLE_IDLE_TIMEOUT_MS / 60000) +
+                    ' minutes - disconnecting so the tag can go back to sleep.');
+                bleIdleStop();
+                dropConnection('Disconnected: idle for ' +
+                    Math.round(BLE_IDLE_TIMEOUT_MS / 60000) + ' minutes');
+            }, BLE_IDLE_CHECK_MS);
+        }
+
         /** Let go of the tag completely. Nothing afterwards speaks to it. */
         function dropConnection(why) {
+            bleIdleStop();
             bleGeneration++;
             reconnectTrys = 0;
             connectBusy = false;
@@ -5608,6 +5702,7 @@
                     // this page having seen the old one go.
                     forgetTagFacts();
                     addLog('Connection successful!');
+                    bleIdleStart();
                     setStatus('Connected');
                     document.getElementById("connectbutton").innerHTML = 'Disconnect';
                     reconnectTrys = 0;
@@ -5623,7 +5718,7 @@
                         // is sent to it. On a tag with no PIN this costs one
                         // command and the answer says "no PIN"; on a locked
                         // one everything after it would be refused.
-                        sendcmd('0020');
+                        readProtection();
                         readDynamicConfig();
                         // The tag's own readout, so the Tag Info tab has
                         // something in it the moment it is opened rather than
