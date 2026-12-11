@@ -2661,7 +2661,7 @@
             const payloadHex = cmdTXT.substring(4);
             const logPayload = payloadHex.length > 40 ? payloadHex.substring(0, 40) + '...' : payloadHex;
             addLog(`CMD> ${commandIdHex} Payload: ${logPayload} (${payloadHex.length / 2}B)`);
-            bleIdleTouch();
+            if (commandIdHex !== CMD_LOG_STREAM_PREFIX) bleIdleTouch();
             // AvailDataInfo starts an image, firmware or NDEF transfer. Noted
             // so the live tail stands aside while one runs - bleXferTouch().
             if (commandIdHex === '0064') bleXferTouch();
@@ -4424,8 +4424,9 @@
         function bleNotificationHandler(event) {
             const value = event.target.value;
             if (!value || value.byteLength === 0) return;
-            bleIdleTouch();
             const hexString = bytesToHex(value.buffer);
+            if (hexString.substring(0, 4).toUpperCase() !== ACK_LOG_DATA)
+                bleIdleTouch();
             addLog("BLE< " + hexString);
             img_state_handle(hexString);
         }
@@ -5418,9 +5419,32 @@
 
         function bleIdleTouch() { bleIdleAt = Date.now(); }
 
+        // What does not count as use:
+        //
+        //  - the log stream's re-arm, which this page sends every twenty
+        //    seconds whether anyone is there or not, and
+        //  - the log text coming back, which the tag only sends because it
+        //    was told to once.
+        //
+        // Both are the page talking to itself. Counting them would mean a tab
+        // left open with the log box ticked keeps a battery powered display
+        // awake for ever - the one case this timeout exists for.
+        //
+        // What does count, besides every other command and answer: a click, a
+        // key or a scroll anywhere on the page. Someone reading a log is
+        // using the tag even when the page has nothing to send, and they
+        // should not be cut off at three minutes for reading quietly.
+        const CMD_LOG_STREAM_PREFIX = '0022';
+        const ACK_LOG_DATA = '00D6';
+
         function bleIdleStop() {
             if (bleIdleTimer) { clearInterval(bleIdleTimer); bleIdleTimer = null; }
         }
+
+        // Registered once, for the whole page: while nothing is connected
+        // these only move a timestamp nobody reads.
+        ['pointerdown', 'keydown', 'wheel'].forEach(ev =>
+            window.addEventListener(ev, bleIdleTouch, { passive: true }));
 
         function bleIdleStart() {
             bleIdleTouch();
