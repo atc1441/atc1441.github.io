@@ -1182,6 +1182,97 @@
             margin-left: 5px;
         }
 
+
+        #uart-flash-content {
+            max-width: 640px;
+        }
+
+        #uart-flash-content .uart-wire {
+            margin: 0 0 12px 0;
+        }
+
+        #uart-flash-content .uart-wire svg {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        #uart-flash-content .uart-rx-optional {
+            opacity: 0.72;
+        }
+
+        #uart-flash-content .uart-rx-optional #uart-wire-rx {
+            stroke-dasharray: 6 4;
+        }
+
+        #uart-flash-content .uart-wire-note {
+            color: var(--text-on-accent);
+            font-size: 0.85em;
+            margin: 6px 0 0 0;
+            line-height: 1.35;
+        }
+
+        #uart-flash-content .uart-status {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 14px;
+            margin: 8px 0 0 0;
+            padding: 6px 8px;
+            border-radius: 6px;
+            background: rgba(0,0,0,0.18);
+            font-size: 0.85em;
+            color: var(--text-on-accent);
+            line-height: 1.4;
+        }
+
+        #uart-flash-content .uart-status b {
+            font-weight: 600;
+        }
+
+        #uart-flash-content .uart-job {
+            flex: 1 0 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        #uart-flash-content #uart-st-pct {
+            flex: 0 0 3.2em;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #uart-flash-content .uart-bar {
+            flex: 1 1 auto;
+            height: 10px;
+            min-width: 64px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.12);
+            overflow: hidden;
+        }
+
+        #uart-flash-content .uart-bar > div {
+            width: 0%;
+            height: 100%;
+            background: #8ecae6;
+        }
+
+        #uart-flash-content #uart-st-jobtext {
+            flex: 0 1 12.5em;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #uart-flash-content label.uart-sws-only {
+            min-width: 0;
+            text-align: left;
+            font-weight: normal;
+        }
+
         #debug-chart-container {
             background-color: var(--chart-bg);
             padding: 10px;
@@ -1926,12 +2017,47 @@
 
             <div id="uart-flash-content" style="display: none;">
                 <h2>UART Flasher</h2>
+                <div class="uart-wire">
+                    <svg id="uart-diagram" viewBox="0 0 520 156" role="img" aria-label="USB-UART wiring to the Telink">
+                        <rect x="8" y="8" width="150" height="140" rx="8" fill="rgba(0,0,0,0.22)" stroke="rgba(255,255,255,0.75)"/>
+                        <rect x="362" y="8" width="150" height="140" rx="8" fill="rgba(0,0,0,0.22)" stroke="rgba(255,255,255,0.75)"/>
+                        <text x="83" y="28" text-anchor="middle" fill="#fff" font-size="13">USB-UART</text>
+                        <text x="437" y="28" text-anchor="middle" fill="#fff" font-size="13">Telink TLSR825x</text>
+                        <text x="148" y="56" text-anchor="end" fill="#ffd166" font-size="12">TXD</text>
+                        <text x="372" y="56" fill="#ffd166" font-size="12">SWS (PA7)</text>
+                        <line x1="156" y1="52" x2="364" y2="52" stroke="#ffd166" stroke-width="3"/>
+                        <g id="uart-rx-group" class="uart-rx-optional">
+                            <text x="148" y="82" text-anchor="end" fill="#8ecae6" font-size="12">RXD</text>
+                            <text x="372" y="82" fill="#8ecae6" font-size="12">TXD PB1</text>
+                            <text id="uart-rx-opt" x="248" y="74" text-anchor="middle" fill="#8ecae6" font-size="10">optional</text>
+                            <line id="uart-wire-rx" x1="156" y1="78" x2="364" y2="78" stroke="#8ecae6" stroke-width="3"/>
+                        </g>
+                        <text x="148" y="108" text-anchor="end" fill="#ffb4a2" font-size="12">RTS or DTR</text>
+                        <text x="372" y="108" fill="#ffb4a2" font-size="12">RESET</text>
+                        <line x1="156" y1="104" x2="364" y2="104" stroke="#ffb4a2" stroke-width="3"/>
+                        <text x="148" y="134" text-anchor="end" fill="#95d5b2" font-size="12">GND</text>
+                        <text x="372" y="134" fill="#95d5b2" font-size="12">GND</text>
+                        <line x1="156" y1="130" x2="364" y2="130" stroke="#95d5b2" stroke-width="3"/>
+                    </svg>
+                    <p class="uart-wire-note" id="uart-wire-note">RXD to PB1 is optional. If the loader does not answer, writes use TXD only.</p>
+                    <div id="uart-status" class="uart-status" aria-live="polite">
+                        <span>Type <b id="uart-st-type">—</b></span>
+                        <span>Flash <b id="uart-st-flash">—</b></span>
+                        <span>Chip <b id="uart-st-chip">—</b></span>
+                        <span>Link <b id="uart-st-link">—</b></span>
+                        <div class="uart-job">
+                            <b id="uart-st-pct">—</b>
+                            <div class="uart-bar" aria-hidden="true"><div id="uart-st-bar"></div></div>
+                            <b id="uart-st-jobtext">Idle</b>
+                        </div>
+                    </div>
+                </div>
                 <div class="uart-links">
                     <div class="uart-control-group">
                         <label for="uart_butOpen">1. USB-COM:</label>
                         <input type="button" id="uart_butOpen" value="Open">
                         <label for="uart_ubaud" style="min-width:auto; margin-left:10px;">Baud:</label>
-                        <select id="uart_ubaud" title="Optimal: 460800 baud">
+                        <select id="uart_ubaud" title="Rate used to open the port and to check RXD. A loader write leaves this rate and uses 460800, then 230400, then 115200 if the loader or the fast link does not answer. The fast link is reliable through 460800. At 921600 a 256-byte frame usually misses. 1500000 stays on SWS. 2000000 does not start the loader.">
                             <option value="115200">115200</option>
                             <option value="230400">230400</option>
                             <option value="460800">460800</option>
@@ -1939,11 +2065,25 @@
                             <option value="1500000">1500000</option>
                             <option value="2000000">2000000</option>
                         </select>
+                        <label for="uart_logbaud" style="min-width:auto; margin-left:10px;">Log baud:</label>
+                        <select id="uart_logbaud" title="Firmware log on PB1. After a write the port is closed and reopened at this rate.">
+                            <option value="115200">115200</option>
+                            <option value="230400">230400</option>
+                            <option value="460800">460800</option>
+                            <option value="921600">921600</option>
+                            <option value="1000000" selected>1000000</option>
+                            <option value="1500000">1500000</option>
+                            <option value="2000000">2000000</option>
+                        </select>
+                        <label class="uart-sws-only" for="uart_sws_only" style="min-width:auto; margin-left:10px;" title="Use the original upload on TXD only. Leave this off to try RXD first.">
+                            <input type="checkbox" id="uart_sws_only"> SWS only
+                        </label>
                         <label for="uart_uatime" style="min-width:auto; margin-left:10px;">Activation:</label>
                         <select id="uart_uatime"
                             title="Activation time: Set above than Advertising interval or use manual power reset">
                             <option value="0">0 ms</option>
-                            <option value="100" selected>100 ms</option>
+                            <option value="100">100 ms</option>
+                            <option value="700" selected>700 ms</option>
                             <option value="1000">1 sec</option>
                             <option value="2000">2 sec</option>
                             <option value="3000">3 sec</option>
@@ -1981,6 +2121,7 @@
                     <input type="button" title="Unlock flash" id="uart_butUnlock" value="Unlock Flash" disabled>
                     <input type="button" title="Clean all flash" id="uart_butErase" value="Erase All Flash" disabled>
                     <input type="button" id="uart_butReset" title="Test restart of MCU" value="Soft Reset MCU" disabled>
+                    <input type="button" id="uart_butLog" title="Show the firmware log on RXD at the log baud. Does not write flash." value="Show log" disabled>
                 </div>
 
             </div>
@@ -6651,6 +6792,7 @@
             const uart_bunlock_btn = uart$('uart_butUnlock');
             const uart_berase_btn = uart$('uart_butErase');
             const uart_breset_btn = uart$('uart_butReset');
+            const uart_blog_btn = uart$('uart_butLog');
             const uart_ubaud_select = uart$('uart_ubaud');
             const uart_uatime_select = uart$('uart_uatime');
             const uart_ufile_input = uart$('uart_file');
@@ -6818,6 +6960,7 @@
             }
 
             async function uartActivate(tim) {
+                floaderResident = false;
                 let blk = uart_sws_wr_addr(0x0602, new Uint8Array([0x05]));
                 let s = 'Reset DTR/RTS (100 ms)';
                 uart_swrite_span.innerHTML = s;
@@ -6837,44 +6980,1142 @@
                 return await uartFlashWakeUp();
             }
 
+            /* FLO_START */
+            var rxq = [];
+            var rxqLen = 0;
+            var rxWaiter = null;
+            var rxAcc = new Uint8Array(0);
+            var rxOn = false;
+            var rxdKnown = null;
+            var rxdDetected = false;
+            var floaderResident = false;
+            var linkFast = false;
+            var mboxFlashSize = 0;
+            var portBaud = 0;
+            var fwLogOn = false;
+            var fwLine = "";
+            var fwSawName = false;
+            const FW_LOG_BAUD = 1000000;
+            const MBOX_SWS = 0x4E000;
+            const MBOX_B64 = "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";
+
+            function swsOnly() {
+                const el = uart$("uart_sws_only");
+                return !!(el && el.checked);
+            }
+
+            function txdOnly() {
+                return swsOnly() || rxdKnown === false;
+            }
+
+            function syncLogButton() {
+                if (!uart_blog_btn) return;
+                const hide = txdOnly();
+                uart_blog_btn.hidden = hide;
+                const open = !!(uart_connect_btn && uart_connect_btn.opened);
+                uart_blog_btn.disabled = hide || !open;
+            }
+
+            function logBaud() {
+                const el = uart$("uart_logbaud");
+                const n = el ? parseInt(el.value, 10) : FW_LOG_BAUD;
+                return n > 0 ? n : FW_LOG_BAUD;
+            }
+
+            function logLinkText(baud) {
+                if (baud === 1000000) return "log 1M";
+                if (baud === 1500000) return "log 1.5M";
+                if (baud === 2000000) return "log 2M";
+                return "log " + baud;
+            }
+
+            function activeBaud() {
+                return portBaud || parseInt(uart_ubaud_select.value, 10) || 921600;
+            }
+
+            function syncUartWire() {
+                const solid = rxdDetected && !swsOnly();
+                const group = uart$("uart-rx-group");
+                if (group) group.classList.toggle("uart-rx-optional", !solid);
+                const opt = uart$("uart-rx-opt");
+                if (opt) opt.style.display = solid ? "none" : "";
+                const note = uart$("uart-wire-note");
+                if (!note) return;
+                if (swsOnly()) {
+                    note.textContent = "SWS only. Writes use TXD and do not use RXD.";
+                } else if (rxdDetected) {
+                    note.textContent = "RXD is connected to PB1. Firmware and display type are written with the loader.";
+                } else {
+                    note.textContent = "RXD to PB1 is optional. Opening the port tries RXD. If it does not answer, writes use TXD only.";
+                }
+                syncLogButton();
+            }
+
+            function setUartField(id, text) {
+                const el = uart$(id);
+                if (el) el.textContent = text;
+            }
+
+            var flashHigh = 0;
+            var flashShown = -1;
+
+            function resetUartStatus() {
+                setUartField("uart-st-chip", "\u2014");
+                setUartField("uart-st-flash", "\u2014");
+                setUartField("uart-st-type", "\u2014");
+                setUartField("uart-st-link", "\u2014");
+                resetFlashMeter();
+                setUartField("uart-st-jobtext", "Idle");
+            }
+
+            function resetFlashMeter() {
+                flashHigh = 0;
+                flashShown = -1;
+                const bar = uart$("uart-st-bar");
+                if (bar) bar.style.width = "0%";
+                setUartField("uart-st-pct", "\u2014");
+            }
+
+            function beginFlashJob(phase) {
+                resetFlashMeter();
+                setFlashProgress(0, phase);
+            }
+
+            function setFlashProgress(pct, phase) {
+                if (pct != null) {
+                    let n = Number(pct);
+                    if (!isFinite(n) || n < 0) n = 0;
+                    if (n > 100) n = 100;
+                    if (flashShown < 0 || n >= flashHigh) {
+                        flashHigh = n;
+                        const bar = uart$("uart-st-bar");
+                        if (bar) bar.style.width = n.toFixed(2) + "%";
+                        const shown = Math.floor(n);
+                        if (shown !== flashShown) {
+                            flashShown = shown;
+                            setUartField("uart-st-pct", shown + "%");
+                        }
+                    }
+                }
+                if (phase) {
+                    const job = uart$("uart-st-jobtext");
+                    if (!job || job.textContent !== phase) setUartField("uart-st-jobtext", phase);
+                }
+            }
+
+            function flashPct(done, total) {
+                return total ? (done / total) * 100 : 0;
+            }
+
+            function replyLost(e) {
+                const msg = e && e.message ? e.message : String(e);
+                return msg.indexOf("no reply") >= 0;
+            }
+
+            function dropLoader() {
+                linkFast = false;
+                floaderResident = false;
+                setUartField("uart-st-link", rxdDetected ? "PB1" : "\u2014");
+            }
+
+            function noteFlashError(spanText, error) {
+                if (replyLost(error)) {
+                    dropLoader();
+                    uartLog("Link lost. The next write reloads the loader.");
+                }
+                const job = uart$("uart-st-jobtext");
+                if (!job || job.textContent.toLowerCase().indexOf("fail") < 0) setUartField("uart-st-jobtext", "Failed");
+                if (uart_swrite_span) uart_swrite_span.innerHTML = spanText;
+            }
+
+            function deviceTypeName(id) {
+                for (let i = 0; i < deviceTypes.length; i++) {
+                    if (deviceTypes[i].id === id) return deviceTypes[i].name;
+                }
+                return "type " + id;
+            }
+
+            function describeOepl(raw) {
+                if (!raw || raw.length < 15) return "\u2014";
+                const magic = (raw[0] | (raw[1] << 8) | (raw[2] << 16) | (raw[3] << 24)) >>> 0;
+                if (magic !== MAGIC_WORD_DEFAULT) return "not set";
+                let x = 0;
+                for (let i = 0; i < 14; i++) x ^= raw[i];
+                if ((x & 255) !== raw[14]) return "invalid";
+                return deviceTypeName(raw[12] | (raw[13] << 8));
+            }
+
+            function parseFwCfg(raw) {
+                const fail = (reason) => ({ ok: false, crcOk: false, reason: reason, name: "", mac: "", mac8: "" });
+                if (!raw || raw.length < 16) return fail("cfg too short");
+                const u32 = (o) => (raw[o] | (raw[o + 1] << 8) | (raw[o + 2] << 16) | (raw[o + 3] << 24)) >>> 0;
+                const magic = u32(0);
+                const version = u32(4);
+                const len = u32(8);
+                if (magic !== 0xABDC0E98) return fail("cfg not written yet");
+                if (version !== 21 || len < 102 || len > raw.length) return fail("cfg version " + version);
+                let x = 0;
+                for (let i = 0; i < len - 1; i++) x ^= raw[i];
+                const crcOk = (x & 255) === raw[len - 1];
+                const nameLen = raw[101];
+                let name = "";
+                if (nameLen > 0 && nameLen <= 40) {
+                    for (let i = 0; i < nameLen; i++) {
+                        const c = raw[61 + i];
+                        if (c < 32 || c > 126) { name = ""; break; }
+                        name += String.fromCharCode(c);
+                    }
+                }
+                if (!name) return fail(crcOk ? "cfg has no name" : "cfg check failed");
+                const hex = (o, n) => {
+                    let s = "";
+                    for (let i = 0; i < n; i++) {
+                        if (i) s += ":";
+                        s += uartHex(raw[o + i], 2);
+                    }
+                    return s;
+                };
+                return { ok: true, crcOk: crcOk, reason: crcOk ? "" : "cfg check failed", name: name, mac: hex(55, 6), mac8: hex(47, 8) };
+            }
+
+            function chipLabel(id) {
+                if (id === 0x5562) return "TLSR825x";
+                return "0x" + uartHex(id, 4);
+            }
+
+            function baudCode(baud) {
+                switch (baud) {
+                    case 115200: return 1;
+                    case 230400: return 2;
+                    case 460800: return 3;
+                    case 1500000: return 5;
+                    case 2000000: return 6;
+                    default: return 4;
+                }
+            }
+
+            function fastBaud(baud) {
+                return baud === 115200 || baud === 230400 || baud === 460800
+                    || baud === 921600 || baud === 1500000 || baud === 2000000;
+            }
+
+            function mboxImage() {
+                const bin = atob(MBOX_B64);
+                const out = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) & 255;
+                if (out.length < 12 || out[8] !== 0x4B || out[9] !== 0x4E || out[10] !== 0x4C || out[11] !== 0x54) {
+                    throw new Error("Embedded loader is not a Telink image");
+                }
+                return out;
+            }
+
+            function pushRx(u8) {
+                rxq.push(u8);
+                rxqLen += u8.length;
+                if (rxWaiter) {
+                    const w = rxWaiter;
+                    rxWaiter = null;
+                    w();
+                }
+            }
+
+            function clearRx() {
+                rxq.length = 0;
+                rxqLen = 0;
+                rxAcc = new Uint8Array(0);
+            }
+
+            function drainRx() {
+                if (!rxq.length) return new Uint8Array(0);
+                const out = new Uint8Array(rxqLen);
+                let o = 0;
+                for (let i = 0; i < rxq.length; i++) {
+                    out.set(rxq[i], o);
+                    o += rxq[i].length;
+                }
+                rxq.length = 0;
+                rxqLen = 0;
+                return out;
+            }
+
+            function waitRx(ms) {
+                if (rxqLen) return Promise.resolve();
+                return new Promise((resolve) => {
+                    const t = setTimeout(() => {
+                        rxWaiter = null;
+                        resolve();
+                    }, ms);
+                    rxWaiter = () => {
+                        clearTimeout(t);
+                        resolve();
+                    };
+                });
+            }
+
+            function crc16(data) {
+                let crc = 0xFFFF;
+                for (let i = 0; i < data.length; i++) {
+                    crc ^= data[i];
+                    for (let b = 0; b < 8; b++) {
+                        crc = (crc & 1) ? ((crc >>> 1) ^ 0xA001) : (crc >>> 1);
+                    }
+                }
+                return crc & 0xFFFF;
+            }
+
+            function crcOk(body) {
+                if (body.length < 2) return false;
+                const c = crc16(body.subarray(0, body.length - 2));
+                return (body[body.length - 2] | (body[body.length - 1] << 8)) === c;
+            }
+
+            function eatFrame(expect, helloAborts) {
+                while (true) {
+                    let at = -1;
+                    for (let i = 0; i + 1 < rxAcc.length; i++) {
+                        if (rxAcc[i] === 0xA5 && rxAcc[i + 1] === 0x5A) {
+                            at = i;
+                            break;
+                        }
+                    }
+                    if (at < 0) {
+                        if (rxAcc.length > 1) rxAcc = rxAcc.subarray(rxAcc.length - 1);
+                        return null;
+                    }
+                    if (at) rxAcc = rxAcc.subarray(at);
+                    if (rxAcc.length < 6) return null;
+                    const len = rxAcc[4] | (rxAcc[5] << 8);
+                    if (len > 1024) {
+                        rxAcc = rxAcc.subarray(1);
+                        continue;
+                    }
+                    const total = 2 + 4 + len + 2;
+                    if (rxAcc.length < total) return null;
+                    const body = rxAcc.slice(2, total);
+                    if (!crcOk(body)) {
+                        rxAcc = rxAcc.subarray(1);
+                        continue;
+                    }
+                    rxAcc = rxAcc.subarray(total);
+                    if (expect != null && body[0] !== expect) {
+                        /* A hello on the fast link means this image started
+                           again and is not listening on PA7. The mailbox
+                           loop sends hellos until the first command, so
+                           those waits keep skipping them. */
+                        if (helloAborts && body[0] === 0x10) throw new Error("no reply, loader restarted");
+                        continue;
+                    }
+                    return body;
+                }
+            }
+
+            async function readBody(timeoutMs, expect, helloAborts) {
+                const t0 = Date.now();
+                let seen = 0;
+                while (Date.now() - t0 < timeoutMs) {
+                    const more = drainRx();
+                    if (more.length) {
+                        seen += more.length;
+                        const joined = new Uint8Array(rxAcc.length + more.length);
+                        joined.set(rxAcc, 0);
+                        joined.set(more, rxAcc.length);
+                        rxAcc = joined;
+                        if (rxAcc.length > 16384) rxAcc = rxAcc.subarray(rxAcc.length - 2048);
+                    } else {
+                        await waitRx(20);
+                    }
+                    const body = eatFrame(expect, helloAborts);
+                    if (body) return body;
+                }
+                throw new Error("no reply (" + seen + " bytes)");
+            }
+
+            function escLog(s) {
+                return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+            }
+
+            function flushFwLine() {
+                if (!fwLine) return;
+                const line = fwLine;
+                fwLine = "";
+                if (line.indexOf("BLE Name:") === 0) fwSawName = true;
+                uartLog(escLog(line));
+            }
+
+            function feedFwLog(u8) {
+                for (let i = 0; i < u8.length; i++) {
+                    const c = u8[i];
+                    if (c === 10) flushFwLine();
+                    else if (c !== 13 && c >= 32 && c < 127 && fwLine.length < 240) fwLine += String.fromCharCode(c);
+                }
+            }
+
+            async function startRx() {
+                rxOn = true;
+                const port = uartSerialController.port;
+                let reader = null;
+                try {
+                    reader = port.readable.getReader();
+                } catch (e) {
+                    if (rxOn) uartLog("Reader ended: " + (e && e.message ? e.message : e));
+                    return;
+                }
+                uartSerialController.reader = reader;
+                (async () => {
+                    try {
+                        while (rxOn) {
+                            const got = await reader.read();
+                            if (got.done) break;
+                            if (got.value && got.value.length) {
+                                if (fwLogOn) feedFwLog(got.value);
+                                else pushRx(got.value);
+                            }
+                        }
+                    } catch (e) {
+                        if (rxOn) uartLog("Reader ended: " + (e && e.message ? e.message : e));
+                    }
+                })();
+            }
+
+            async function stopRx() {
+                rxOn = false;
+                if (!uartSerialController) return;
+                const reader = uartSerialController.reader;
+                uartSerialController.reader = null;
+                if (!reader) return;
+                try { await reader.cancel(); } catch (e) {}
+                try { reader.releaseLock(); } catch (e) {}
+            }
+
+            async function burstRaw(pkt, ms) {
+                const blob = new Uint8Array(pkt.length * 8);
+                for (let i = 0; i < 8; i++) blob.set(pkt, i * pkt.length);
+                const t0 = Date.now();
+                while (Date.now() - t0 < ms) await uartSerialController.write_raw(blob);
+            }
+
+            async function floaderActivate(ms) {
+                floaderResident = false;
+                const stop = uart_sws_wr_addr(0x0602, new Uint8Array([0x05]));
+                const port = uartSerialController.port;
+                await uartSerialController.write_raw(stop);
+                await port.setSignals({ dataTerminalReady: true, requestToSend: true });
+                await uartDelay(50);
+                await burstRaw(stop, 30);
+                await port.setSignals({ requestToSend: false });
+                await burstRaw(stop, 20);
+                await port.setSignals({ dataTerminalReady: false });
+                if (ms > 0) await burstRaw(stop, ms);
+                await uartSerialController.write_raw(uart_sws_wr_addr(0x00b2, new Uint8Array([55])));
+                clearRx();
+            }
+
+            async function loadMailbox() {
+                const img = mboxImage();
+                let addr = 0x40000;
+                for (let off = 0; off < img.length; off += 64) {
+                    const chunk = img.subarray(off, Math.min(img.length, off + 64));
+                    await uartSerialController.write_raw(uart_sws_wr_addr(addr, chunk));
+                    addr += chunk.length;
+                }
+                const code = baudCode(activeBaud());
+                await uartSerialController.write_raw(uart_sws_wr_addr(MBOX_SWS + 1, new Uint8Array([code])));
+                await uartSerialController.write_raw(uart_sws_wr_addr(0x0602, new Uint8Array([0x88])));
+                clearRx();
+                uartLog("Loader started (" + img.length + " bytes)");
+            }
+
+            function mboxHeader(length, addr) {
+                const h = new Uint8Array(8);
+                h[2] = length & 255;
+                h[3] = (length >> 8) & 255;
+                h[4] = addr & 255;
+                h[5] = (addr >> 8) & 255;
+                h[6] = (addr >> 16) & 255;
+                h[7] = (addr >>> 24) & 255;
+                return h;
+            }
+
+            function fastFrame(cmd, addr, length, payload) {
+                const data = (cmd === 3 && payload && payload.length) ? payload : new Uint8Array(0);
+                const n = cmd === 3 ? data.length : length;
+                const body = new Uint8Array(8 + data.length);
+                body[0] = cmd;
+                body[2] = n & 255;
+                body[3] = (n >> 8) & 255;
+                body[4] = addr & 255;
+                body[5] = (addr >> 8) & 255;
+                body[6] = (addr >> 16) & 255;
+                body[7] = (addr >>> 24) & 255;
+                if (data.length) body.set(data, 8);
+                const crc = crc16(body);
+                const frame = new Uint8Array(body.length + 4);
+                frame[0] = 0xA5;
+                frame[1] = 0x5A;
+                frame.set(body, 2);
+                frame[frame.length - 2] = crc & 255;
+                frame[frame.length - 1] = (crc >> 8) & 255;
+                return frame;
+            }
+
+            function fastPayload(body) {
+                if (body[1] !== 0) throw new Error("Command " + body[0] + " status " + body[1]);
+                const n = body[2] | (body[3] << 8);
+                return body.slice(4, 4 + n);
+            }
+
+            async function uartFastCall(cmd, addr, length, payload, timeout) {
+                const frame = fastFrame(cmd, addr, length, payload);
+                const blocking = cmd === 3 || cmd === 4;
+                const hear = (ms, expect) => readBody(ms, expect, true);
+                /* Status 2 is sent before the flash op. No accept means the
+                   op never started, so the frame can be resent at once.
+                   After the accept, wait the caller's full timeout and do
+                   not send again during it. A hello means the image started
+                   again. A live loader still answers a version ping, and
+                   the same command can then go out once more. */
+                const once = async () => {
+                    clearRx();
+                    await uartSerialController.write_raw(frame);
+                    if (!blocking) return fastPayload(await hear(Math.min(timeout, 450), cmd));
+                    /* Accept arrives in a few milliseconds. Silence means
+                       the frame was missed and the flash op did not start,
+                       so the caller sends it again. After the accept, wait
+                       the full timeout and send nothing. */
+                    const first = await hear(Math.min(timeout, 250), cmd);
+                    if (first[1] === 2) return fastPayload(await hear(timeout, cmd));
+                    return fastPayload(first);
+                };
+                const tries = 16;
+                let last = "no reply";
+                for (let attempt = 0; attempt < tries; attempt++) {
+                    if (attempt) await uartDelay(5);
+                    try {
+                        return await once();
+                    } catch (e) {
+                        last = e && e.message ? e.message : String(e);
+                        if (last.indexOf("loader restarted") >= 0 || last.indexOf("status") >= 0) {
+                            throw new Error(last);
+                        }
+                    }
+                }
+                try {
+                    clearRx();
+                    await uartSerialController.write_raw(fastFrame(1, 0, 0, null));
+                    const ping = await hear(150, 1);
+                    if (ping[1] !== 0) throw new Error("Command 1 status " + ping[1]);
+                    await uartDelay(5);
+                    return await once();
+                } catch (e) {
+                    last = e && e.message ? e.message : String(e);
+                }
+                throw new Error(last);
+            }
+
+            async function mboxCall(cmd, addr, length, payload, timeout) {
+                clearRx();
+                if (linkFast) return uartFastCall(cmd, addr, length, payload, timeout);
+                const head = mboxHeader(length, addr);
+                const data = payload && payload.length ? payload : new Uint8Array(0);
+                /* SWS has no frame CRC. The two bytes after the payload are
+                   CRC-16 of that payload. A mismatch is not programmed.
+                   The fast link checks its frame before this branch. */
+                const extra = cmd === 3 ? 2 : 0;
+                const blob = new Uint8Array(head.length + data.length + extra);
+                blob.set(head, 0);
+                if (data.length) blob.set(data, head.length);
+                if (extra) {
+                    const sum = crc16(data);
+                    blob[head.length + data.length] = sum & 255;
+                    blob[head.length + data.length + 1] = (sum >> 8) & 255;
+                }
+                for (let off = 0; off < blob.length; off += 64) {
+                    const chunk = blob.subarray(off, Math.min(blob.length, off + 64));
+                    await uartSerialController.write_raw(uart_sws_wr_addr(MBOX_SWS + off, chunk));
+                }
+                await uartSerialController.write_raw(uart_sws_wr_addr(MBOX_SWS, new Uint8Array([cmd])));
+                const body = await readBody(timeout, cmd);
+                if (body[1] !== 0) throw new Error("Command " + cmd + " status " + body[1]);
+                const n = body[2] | (body[3] << 8);
+                return body.slice(4, 4 + n);
+            }
+
+            function failAt(addr, message) {
+                const err = new Error(message);
+                err.flashAddr = addr;
+                return err;
+            }
+
+            function mismatchAt(back, src, at) {
+                if (!back || back.length !== src.length) return at;
+                for (let i = 0; i < src.length; i++) {
+                    if (back[i] !== src[i]) return at + i;
+                }
+                return -1;
+            }
+
+            function pageIsBlank(buf, off, n) {
+                const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+                for (let i = 0; i < n; i++) {
+                    if (u8[off + i] !== 0xFF) return false;
+                }
+                return true;
+            }
+
+            async function mboxTry(cmd, addr, length, payload, timeout, tries) {
+                const n = tries || 3;
+                for (let i = 0; i < n; i++) {
+                    try {
+                        return await mboxCall(cmd, addr, length, payload, timeout);
+                    } catch (e) {
+                        if (!replyLost(e) || i + 1 === n) throw e;
+                        uartLog("No reply, retry " + (i + 2) + "/" + n);
+                        await uartDelay(40);
+                    }
+                }
+            }
+
+            async function mboxProgram(addr, data, doneLabel, progressBase, progressTotal) {
+                const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
+                /* A 1024-byte frame is dropped on most tries. 256 matches the short frames. */
+                const page = 256;
+                const done0 = progressBase || 0;
+                const total = progressTotal || u8.length;
+                let off = 0;
+                let silent = 0;
+                while (off < u8.length) {
+                    const base = (addr + off) & ~0xFFF;
+                    const room = 4096 - ((addr + off) & 0xFFF);
+                    const sectorEnd = Math.min(u8.length, off + room);
+                    let done = false;
+                    for (let attempt = 1; attempt <= 3; attempt++) {
+                        const pct = flashPct(done0 + off, total);
+                        if (attempt === 1) {
+                            setFlashProgress(pct, "Erase 0x" + uartHex(base, 6));
+                            uartLog(Math.floor(pct) + "% Flash Sector Erase at 0x" + uartHex(base, 6));
+                        } else {
+                            setFlashProgress(null, "Retry " + attempt + "/3 0x" + uartHex(base, 6));
+                            uartLog("Rewriting sector 0x" + uartHex(base, 6) + " (" + attempt + "/3)");
+                        }
+                        try {
+                            await mboxTry(4, base, 0, new Uint8Array(0), 2500, 2);
+                            if (attempt === 1) setFlashProgress(null, "Write 0x" + uartHex(base, 6));
+                            let badAt = -1;
+                            for (let p = off; p < sectorEnd; ) {
+                                const n = Math.min(page, sectorEnd - p);
+                                const at = addr + p;
+                                const chunk = u8.subarray(p, p + n);
+                                if (!pageIsBlank(chunk, 0, n)) {
+                                    await mboxTry(3, at, n, chunk, 2000, 2);
+                                }
+                                let back = await mboxTry(2, at, n, new Uint8Array(0), 2000, 2);
+                                let miss = mismatchAt(back, chunk, at);
+                                if (miss >= 0) {
+                                    uartLog("Verify mismatch at 0x" + uartHex(miss, 6) + ", reading again");
+                                    back = await mboxCall(2, at, n, new Uint8Array(0), 2000);
+                                    miss = mismatchAt(back, u8.subarray(p, p + n), at);
+                                }
+                                if (miss >= 0) {
+                                    badAt = miss;
+                                    uartLog("Verify failed at 0x" + uartHex(miss, 6));
+                                    break;
+                                }
+                                p += n;
+                                setFlashProgress(flashPct(done0 + p, total), null);
+                            }
+                            silent = 0;
+                            if (badAt < 0) {
+                                done = true;
+                                break;
+                            }
+                            if (attempt === 3) {
+                                setFlashProgress(null, "Failed at 0x" + uartHex(badAt, 6));
+                                throw failAt(base, "Verify failed at 0x" + uartHex(badAt, 6) + " after 3 tries");
+                            }
+                        } catch (e) {
+                            const msg = e && e.message ? e.message : String(e);
+                            if (replyLost(e) && msg.indexOf("loader restarted") >= 0) {
+                                dropLoader();
+                                setFlashProgress(null, "Failed at 0x" + uartHex(base, 6));
+                                throw failAt(base, msg);
+                            }
+                            if (!replyLost(e)) {
+                                uartLog("Sector 0x" + uartHex(base, 6) + " rejected (" + msg + ")");
+                                if (attempt === 3) {
+                                    setFlashProgress(null, "Failed at 0x" + uartHex(base, 6));
+                                    e.flashAddr = base;
+                                    throw e;
+                                }
+                                continue;
+                            }
+                            silent++;
+                            uartLog("No reply at 0x" + uartHex(base, 6));
+                            if (silent >= 2 || attempt === 3) {
+                                dropLoader();
+                                setFlashProgress(null, "Failed at 0x" + uartHex(base, 6));
+                                throw failAt(base, "no reply at 0x" + uartHex(base, 6));
+                            }
+                        }
+                    }
+                    if (!done) {
+                        setFlashProgress(null, "Failed at 0x" + uartHex(base, 6));
+                        throw failAt(base, "Verify failed at 0x" + uartHex(base, 6) + " after 3 tries");
+                    }
+                    off = sectorEnd;
+                }
+                setFlashProgress(100, doneLabel || "written");
+            }
+
+            async function mboxWriteSettings(bytes) {
+                await mboxProgram(UART_SETTINGS_ADDR, bytes, "Type written");
+            }
+
+            async function tryFastUart() {
+                const baud = activeBaud();
+                if (!fastBaud(baud)) return false;
+                try {
+                    await mboxCall(7, 0, 0, new Uint8Array(0), 1000);
+                } catch (e) {
+                    uartLog("Fast link was declined");
+                    return false;
+                }
+                await uartDelay(20);
+                const pingEnd = Date.now() + 700;
+                let last = "no reply";
+                while (Date.now() < pingEnd) {
+                    clearRx();
+                    try {
+                        await uartSerialController.write_raw(fastFrame(1, 0, 0, null));
+                        const body = await readBody(120, 1, true);
+                        if (body[1] !== 0) throw new Error("status " + body[1]);
+                        linkFast = true;
+                        setUartField("uart-st-link", "fast");
+                        uartLog("Fast link on PA7 at " + baud);
+                        return true;
+                    } catch (e) {
+                        last = e && e.message ? e.message : String(e);
+                    }
+                }
+                linkFast = false;
+                uartLog("Fast link did not answer (" + last + "). Writes stay on SWS.");
+                /* Still sampling PA7 until the listen ends. A mailbox write
+                   in that window does not land. A hello means SWS is back. */
+                try { await readBody(900, 0x10); } catch (e) {}
+                return false;
+            }
+
+            async function readOeplStatus() {
+                try {
+                    const raw = await mboxCall(2, UART_SETTINGS_ADDR, 15, new Uint8Array(0), 1500);
+                    const label = describeOepl(raw);
+                    setUartField("uart-st-type", label);
+                    uartLog("OEPL cfg: " + label);
+                } catch (e) {
+                    const msg = e && e.message ? e.message : String(e);
+                    if (msg.indexOf("loader restarted") >= 0) {
+                        linkFast = false;
+                        floaderResident = false;
+                    }
+                    setUartField("uart-st-type", "\u2014");
+                    uartLog("OEPL cfg check failed: " + msg);
+                }
+            }
+
+            async function bringFloader(doUnlock, skipFast) {
+                floaderResident = false;
+                const ms = parseInt(uart_uatime_select.value, 10) || 0;
+                uartLog("Loader: reset and CPU stop, " + ms + " ms");
+                await floaderActivate(ms);
+                /* doUnlock used to bit-bang the unlock while the CPU was
+                   stopped. That left SPI mid-command, the next flash read
+                   never returned, and the loader started again at its hello
+                   loop. Protection is cleared from the running loader. */
+                await loadMailbox();
+                try {
+                    const hello = await readBody(3500, 0x10);
+                    if ((hello[2] | (hello[3] << 8)) < 3) throw new Error("Hello too short");
+                    const chip = hello[5] | (hello[6] << 8);
+                    rxdKnown = true;
+                    rxdDetected = true;
+                    floaderResident = true;
+                    linkFast = false;
+                    syncUartWire();
+                    setUartField("uart-st-chip", chipLabel(chip));
+                    setUartField("uart-st-link", "SWS");
+                    uartLog("RXD answered. Chip 0x" + uartHex(chip, 4) + ", loader " + ((hello[4] >> 4) & 15) + "." + (hello[4] & 15));
+                    if (!skipFast) await tryFastUart();
+                    try {
+                        const jed = await mboxCall(5, 0, 0, new Uint8Array(0), 1500);
+                        if (jed.length >= 3) {
+                            const id = (jed[0] << 16) | (jed[1] << 8) | jed[2];
+                            const cap = jed[2];
+                            mboxFlashSize = (cap > 0 && cap < 28) ? (1 << cap) : 0;
+                            if (mboxFlashSize) setUartField("uart-st-flash", (mboxFlashSize / 1024) + " KiB");
+                            uartLog("Flash JEDEC 0x" + uartHex(id, 6) + (mboxFlashSize ? ", " + (mboxFlashSize / 1024) + " KiB" : ""));
+                        }
+                    } catch (jedErr) {
+                        uartLog("JEDEC read failed: " + (jedErr && jedErr.message ? jedErr.message : jedErr));
+                    }
+                    await readOeplStatus();
+                    return true;
+                } catch (e) {
+                    floaderResident = false;
+                    const msg = e && e.message ? e.message : String(e);
+                    if (msg.indexOf("Telink image") >= 0) throw e;
+                    /* A later miss does not forget a hello that already arrived. */
+                    if (!rxdDetected) {
+                        rxdKnown = false;
+                        syncUartWire();
+                    }
+                    uartLog("Loader did not answer (" + msg + ")");
+                    return false;
+                }
+            }
+
+            async function ensureLoader(skipFast) {
+                if (swsOnly()) return false;
+                if (floaderResident && (!skipFast || !linkFast)) return true;
+                if (!skipFast && rxdKnown === false) return false;
+                const ok = await bringFloader(true, !!skipFast);
+                if (!ok) {
+                    await pulseReset();
+                    return false;
+                }
+                return true;
+            }
+
+            async function pulseReset() {
+                floaderResident = false;
+                linkFast = false;
+                const port = uartSerialController && uartSerialController.port;
+                if (!port) return;
+                await port.setSignals({ dataTerminalReady: true, requestToSend: true });
+                await uartDelay(80);
+                await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+            }
+
+            async function floaderReboot() {
+                try { await mboxCall(6, 0, 0, new Uint8Array(0), 800); } catch (e) {}
+                floaderResident = false;
+                linkFast = false;
+                await uartDelay(30);
+                await pulseReset();
+                if (rxdDetected) setUartField("uart-st-link", "PB1");
+                uartLog("App restarted");
+            }
+
+            async function finishReset() {
+                if (floaderResident) {
+                    uartLog("Restarting the app");
+                    await floaderReboot();
+                } else {
+                    await uartSoftResetMSU();
+                }
+            }
+
+            async function reopenAt(baud) {
+                fwLogOn = false;
+                flushFwLine();
+                await stopRx();
+                const ctl = uartSerialController;
+                if (ctl.writer) {
+                    try { await ctl.writer.close(); } catch (e) {}
+                    ctl.writer = null;
+                }
+                if (ctl.port) {
+                    try { await ctl.port.close(); } catch (e) {}
+                    await ctl.port.open({ baudRate: baud, bufferSize: 65536 });
+                    ctl.writer = ctl.port.writable.getWriter();
+                    portBaud = baud;
+                    await ctl.port.setSignals({ dataTerminalReady: true, requestToSend: true });
+                    await uartDelay(80);
+                }
+            }
+
+            async function releaseReset() {
+                const port = uartSerialController && uartSerialController.port;
+                if (!port) return;
+                await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+            }
+
+            async function ensureFlashBaud() {
+                const ctl = uartSerialController;
+                if (!ctl || !ctl.port || !uart_connect_btn.opened) return;
+                const want = parseInt(uart_ubaud_select.value, 10);
+                fwLogOn = false;
+                if (portBaud === want) return;
+                uartLog("Back to " + want + " baud.");
+                await reopenAt(want);
+                await startRx();
+                await releaseReset();
+            }
+
+            /* Hold reset across the reopen. floaderActivate releases it.
+               Releasing here boots the firmware and the loader is gone. */
+            async function armLoaderBaud(baud) {
+                const ctl = uartSerialController;
+                if (!ctl || !ctl.port || !uart_connect_btn.opened) return;
+                if (portBaud === baud && !fwLogOn) return;
+                floaderResident = false;
+                linkFast = false;
+                uartLog("Loader at " + baud + " baud.");
+                await reopenAt(baud);
+                await startRx();
+            }
+
+            async function bootSoCfgIsSaved() {
+                /* The name is stored on the boot after the write. Those bytes
+                   come out at the log rate, so they are noise at this baud. */
+                fwLogOn = false;
+                clearRx();
+                await pulseReset();
+                const end = Date.now() + 2500;
+                while (Date.now() < end) {
+                    await uartDelay(100);
+                    clearRx();
+                }
+            }
+
+            function showFwCfg(info) {
+                if (!info || !info.ok) return false;
+                uartLog("BLE " + info.name + "  " + info.mac);
+                if (info.mac8 && info.mac8.slice(0, info.mac.length) !== info.mac) uartLog("MAC " + info.mac8);
+                if (!info.crcOk) uartLog("Cfg check failed");
+                if (uart_swrite_span) uart_swrite_span.innerHTML = "BLE " + escLog(info.name) + "  " + info.mac;
+                return true;
+            }
+
+            async function readSavedBle() {
+                await bootSoCfgIsSaved();
+                let info = null;
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    const ok = await bringFloader(false);
+                    if (!ok) {
+                        uartLog("Loader did not answer, so the saved name was not read.");
+                        return false;
+                    }
+                    try {
+                        const raw = await mboxCall(2, UART_SETTINGS_ADDR + 15, 176, new Uint8Array(0), 1500);
+                        info = parseFwCfg(raw);
+                        if (info.ok) return showFwCfg(info);
+                    } catch (e) {
+                        info = { ok: false, reason: (e && e.message) ? e.message : String(e) };
+                    }
+                    if (attempt === 0) {
+                        uartLog("Cfg not ready. Letting the firmware start once more.");
+                        await bootSoCfgIsSaved();
+                    }
+                }
+                uartLog(info && info.reason ? info.reason : "Cfg has no BLE name yet.");
+                return false;
+            }
+
+            async function startFwLog() {
+                const baud = logBaud();
+                uartLog("Firmware log at " + baud + " baud.");
+                await reopenAt(baud);
+                fwLine = "";
+                fwSawName = false;
+                fwLogOn = true;
+                await startRx();
+                await releaseReset();
+                floaderResident = false;
+                linkFast = false;
+                setUartField("uart-st-link", logLinkText(baud));
+            }
+
+            async function presentAfterFlash() {
+                if (txdOnly()) return false;
+                uartLog("Starting the firmware so it can store the BLE name.");
+                let named = false;
+                try {
+                    named = await readSavedBle();
+                } catch (e) {
+                    uartLog("Cfg read failed: " + ((e && e.message) ? e.message : e));
+                }
+                try {
+                    await startFwLog();
+                } catch (e) {
+                    uartLog("Firmware log: " + ((e && e.message) ? e.message : e));
+                }
+                return named;
+            }
+
+            async function probeRxOnOpen() {
+                resetUartStatus();
+                if (swsOnly()) {
+                    setUartField("uart-st-link", "SWS only");
+                    uartLog("SWS only. Writes use TXD and do not use RXD.");
+                    return;
+                }
+                setUartField("uart-st-link", "checking");
+                uartLog("Checking whether RXD is connected...");
+                try {
+                    const ok = await bringFloader(false);
+                    if (ok) {
+                        uartLog("RXD is connected. Firmware and display type use the loader.");
+                        await floaderReboot();
+                    } else {
+                        await pulseReset();
+                        setUartField("uart-st-link", "TXD only");
+                        uartLog("RXD is not connected. Writes go out on TXD only, same as before.");
+                    }
+                } catch (e) {
+                    uartLog("RXD check failed: " + (e && e.message ? e.message : e));
+                    setUartField("uart-st-link", "TXD only");
+                    try { await pulseReset(); } catch (e2) {}
+                }
+            }
+            /* FLO_END */
+
+            async function writeTxdRange(addr, data, doneBase, total, doneLabel, settleMs) {
+                const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
+                const settle = settleMs == null ? 1500 : settleMs;
+                await uartActivate(uart_uatime_select.value);
+                await uartFlashWriteEnable();
+                await uartFlashUnlock();
+                await uartDelay(settle);
+                let pos = 0;
+                let erased = -1;
+                while (pos < u8.length) {
+                    const at = addr + pos;
+                    const sector = at & ~0xFFF;
+                    if (sector !== erased) {
+                        setFlashProgress(flashPct(doneBase + pos, total), "Erase 0x" + uartHex(sector, 6));
+                        uartLog(Math.floor(flashPct(doneBase + pos, total)) + "% Flash Sector Erase at 0x" + uartHex(sector, 6));
+                        await uartSectorErase(sector);
+                        erased = sector;
+                        setFlashProgress(null, "Write 0x" + uartHex(sector, 6));
+                    }
+                    const n = Math.min(256, u8.length - pos);
+                    if (!pageIsBlank(u8, pos, n)) {
+                        await uartWriteFlashBlk(at, u8.subarray(pos, pos + n));
+                    }
+                    pos += n;
+                    setFlashProgress(flashPct(doneBase + pos, total), null);
+                }
+                setFlashProgress(100, doneLabel || "written");
+            }
+
+            async function flashBytes(flashAddr, data, doneLabel, settleMs) {
+                const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
+                const settle = settleMs == null ? 1500 : settleMs;
+                let off = 0;
+                let level = (swsOnly() || rxdKnown === false) ? "txd" : "fast";
+                let fastRevived = false;
+                let swsRevived = false;
+                /* 921600 misses 256-byte frames. A loader write reopens at
+                   460800 and steps down. Each reopen resets the chip, so
+                   the loader is loaded again. TXD-only stays on the rate
+                   chosen in the baud list. */
+                const ladder = [460800, 230400, 115200];
+                let baudIx = 0;
+                let armed = -1;
+                const stepBaud = (line) => {
+                    if (typeof armLoaderBaud !== "function" || baudIx >= ladder.length - 1) return false;
+                    baudIx++;
+                    fastRevived = false;
+                    swsRevived = false;
+                    level = "fast";
+                    dropLoader();
+                    uartLog(line + " Trying " + ladder[baudIx] + ".");
+                    return true;
+                };
+                while (off < u8.length) {
+                    let onFast = false;
+                    try {
+                        if (level === "txd") {
+                            setUartField("uart-st-link", "TXD only");
+                            await writeTxdRange(flashAddr + off, u8.subarray(off), off, u8.length, doneLabel, settle);
+                            return;
+                        }
+                        if (typeof armLoaderBaud === "function" && armed !== baudIx) {
+                            await armLoaderBaud(ladder[baudIx]);
+                            armed = baudIx;
+                        }
+                        const up = await ensureLoader(level === "sws");
+                        if (!up) {
+                            if (stepBaud("Loader did not answer at " + ladder[baudIx] + ".")) continue;
+                            uartLog("Loader did not answer. Writing on TXD only.");
+                            level = "txd";
+                            continue;
+                        }
+                        /* Bring-up can see a hello and clear the resident
+                           flag. Program nothing until a reset has brought
+                           a loader back. One of those resets still tries PA7. */
+                        if (!linkFast && !floaderResident) {
+                            if (level === "fast" && !fastRevived) {
+                                fastRevived = true;
+                                uartLog("Fast link dropped. Bringing it back up.");
+                                continue;
+                            }
+                            if (!swsRevived) {
+                                swsRevived = true;
+                                uartLog("Loader restarted. Continuing with the loader on SWS.");
+                                setUartField("uart-st-link", "SWS");
+                                level = "sws";
+                                continue;
+                            }
+                            if (stepBaud("Loader did not answer at " + ladder[baudIx] + ".")) continue;
+                            uartLog("Loader did not answer. Writing on TXD only.");
+                            level = "txd";
+                            continue;
+                        }
+                        if (level === "fast" && !linkFast) {
+                            if (stepBaud("Fast link did not come up at " + ladder[baudIx] + ".")) continue;
+                            level = "sws";
+                        }
+                        if (!linkFast) level = "sws";
+                        onFast = !!linkFast;
+                        await mboxProgram(flashAddr + off, u8.subarray(off), doneLabel, off, u8.length);
+                        return;
+                    } catch (e) {
+                        if (level === "txd") throw e;
+                        const at = (e && typeof e.flashAddr === "number") ? e.flashAddr : (flashAddr + off);
+                        let next = at - flashAddr;
+                        if (next < off || next > u8.length) next = off;
+                        off = next;
+                        dropLoader();
+                        if (onFast && !fastRevived) {
+                            fastRevived = true;
+                            uartLog("Fast link failed at 0x" + uartHex(at, 6) + ". Bringing it back up.");
+                            setUartField("uart-st-link", "fast");
+                            level = "fast";
+                            continue;
+                        }
+                        if (level !== "sws") {
+                            uartLog("Fast link failed at 0x" + uartHex(at, 6) + ". Continuing with the loader on SWS.");
+                            setUartField("uart-st-link", "SWS");
+                            level = "sws";
+                            continue;
+                        }
+                        if (stepBaud("Loader on SWS failed at 0x" + uartHex(at, 6) + ".")) continue;
+                        uartLog("Loader on SWS failed at 0x" + uartHex(at, 6) + ". Continuing on TXD only.");
+                        level = "txd";
+                    }
+                }
+                setFlashProgress(100, doneLabel || "written");
+            }
+
             async function uartFlashWrite() {
                 if (uartFirmwareArray == null || uart_connect_btn.opened == false) {
                     uartLog("FlashWrite: No firmware or port not open.");
                     return false;
                 }
+                if (swsOnly() || rxdKnown === false) await ensureFlashBaud();
                 let t = new Date().getTime();
                 uartLog("Starting firmware flash process...");
+                beginFlashJob("Starting");
+                if (uart_swrite_span) uart_swrite_span.innerHTML = "Writing...";
                 try {
-                    await uartActivate(uart_uatime_select.value);
-                    await uartFlashWriteEnable();
-                    await uartFlashUnlock();
-                    await uartDelay(1500);
-                    uartLog('Write ' + uartFirmwareArray.byteLength + ' bytes into Flash...');
-                    let len = uartFirmwareArray.byteLength;
-                    let addr = 0;
-                    let sblk = 256;
-                    while (len > 0) {
-                        if ((addr & 0x0fff) == 0) {
-                            let s = Math.floor(addr / (uartFirmwareArray.byteLength * 1.0) * 100) + '% Flash Sector Erase at 0x' + uartHex(addr, 6);
-                            uartLog(s);
-                            uart_swrite_span.innerHTML = s;
-                            await uartSectorErase(addr);
-                        }
-                        if (len < sblk) sblk = len;
-                        let s = Math.floor(addr / (uartFirmwareArray.byteLength * 1.0) * 100) + '% Flash Write ' + sblk + ' bytes at 0x' + uartHex(addr, 6);
-
-                        uart_swrite_span.innerHTML = s;
-                        await uartWriteFlashBlk(addr, new Uint8Array(uartFirmwareArray.slice(addr, addr + sblk)));
-                        addr += sblk;
-                        len -= sblk;
-                    }
-                    uart_swrite_span.innerHTML = 'FW Write OK';
-                    uartLog('Firmware flash Done (' + ((new Date().getTime() - t) / 1000.0) + ' sec).');
-
+                    uartLog("Write " + uartFirmwareArray.byteLength + " bytes into Flash...");
+                    await flashBytes(0, new Uint8Array(uartFirmwareArray), "Firmware written", 1500);
+                    uart_swrite_span.innerHTML = "FW Write OK";
+                    uartLog("Firmware flash Done (" + ((new Date().getTime() - t) / 1000.0) + " sec).");
                     return true;
                 } catch (error) {
-                    uartLog(`Error during firmware flash: ${error}`);
-                    uart_swrite_span.innerHTML = 'Error flashing FW!';
+                    uartLog("Error during firmware flash: " + error);
+                    noteFlashError("Error flashing FW!", error);
                     console.error("Error during firmware flash:", error);
                     return false;
                 }
@@ -6886,6 +8127,7 @@
                     alert("UART Port is not open.");
                     return false;
                 }
+                if (swsOnly() || rxdKnown === false) await ensureFlashBaud();
                 const selectedHwTypeValue = parseInt(uart_device_type_select.value);
                 if (isNaN(selectedHwTypeValue)) {
                     uartLog("Invalid device type selected for OTP write.");
@@ -6912,26 +8154,16 @@
                 uartLog(`Payload (Hex): ${Array.from(uint8ArrayView).map(b => b.toString(16).padStart(2, '0')).join('')}`);
 
                 const t_start = new Date().getTime();
+                beginFlashJob("Write type");
                 try {
-                    uart_swrite_span.innerHTML = 'Writing Device Type...';
-                    if (doActivate == 1)
-                        await uartActivate(uart_uatime_select.value);
-                    await uartFlashWriteEnable();
-                    await uartFlashUnlock();
-                    await uartDelay(100);
-
-                    await uartSectorErase(UART_SETTINGS_ADDR);
-
-                    uartLog(`Writing ${uint8ArrayView.length} bytes to 0x${UART_SETTINGS_ADDR.toString(16)}...`);
-                    await uartWriteFlashBlk(UART_SETTINGS_ADDR, uint8ArrayView);
-
+                    await flashBytes(UART_SETTINGS_ADDR, uint8ArrayView, "Type written", 100);
                     uart_swrite_span.innerHTML = 'Device Type Written OK!';
-                    uartLog(`Device Type settings written successfully to 0x${UART_SETTINGS_ADDR.toString(16)} (${((new Date().getTime() - t_start) / 1000.0).toFixed(2)} sec).`);
-
+                    uartLog(`Device Type settings written to 0x${UART_SETTINGS_ADDR.toString(16)} (${((new Date().getTime() - t_start) / 1000.0).toFixed(2)} sec).`);
+                    setUartField("uart-st-type", describeOepl(uint8ArrayView));
                     return true;
                 } catch (error) {
-                    uartLog(`Error writing device type settings: ${error}`);
-                    uart_swrite_span.innerHTML = 'Error writing type!';
+                    uartLog("Error writing device type settings: " + error);
+                    noteFlashError("Error writing type!", error);
                     console.error("Error writing device type:", error);
                     return false;
                 }
@@ -6966,22 +8198,30 @@
                 uart_bunlock_btn.disabled = true;
                 uart_berase_btn.disabled = true;
                 uart_breset_btn.disabled = true;
+                uart_blog_btn.disabled = true;
                 uart_connect_btn.disabled = true;
                 uart_load_server_fw_btn.disabled = true;
                 uart_write_device_type_btn.disabled = true;
 
                 const success = await uartFlashWrite();
                 if (success) {
-                    uartLog('Standalone FW flash successful. Soft Resetting MCU.');
-                    uart_swrite_span.innerHTML = 'FW OK! Resetting...';
-                    await uartSoftResetMSU();
-                    uart_swrite_span.innerHTML = 'FW OK! Done.';
+                    if (txdOnly()) {
+                        uartLog("Firmware written.");
+                        uart_swrite_span.innerHTML = "FW OK! Done.";
+                        try { await uartSoftResetMSU(); } catch (e) {}
+                    } else {
+                        uartLog("Firmware written. Starting it to read the BLE name and the log.");
+                        uart_swrite_span.innerHTML = "FW OK! Starting...";
+                        const named = await presentAfterFlash();
+                        if (!named) uart_swrite_span.innerHTML = "FW OK! Done.";
+                    }
                 }
 
                 uart_connect_btn.disabled = false;
                 uart_bunlock_btn.disabled = false;
                 uart_berase_btn.disabled = false;
                 uart_breset_btn.disabled = false;
+                syncLogButton();
                 uart_load_server_fw_btn.disabled = false;
                 uart_write_device_type_btn.disabled = false;
                 if (uart_connect_btn.opened && uartFirmwareArray != null) {
@@ -6996,22 +8236,30 @@
                 uart_bunlock_btn.disabled = true;
                 uart_berase_btn.disabled = true;
                 uart_breset_btn.disabled = true;
+                uart_blog_btn.disabled = true;
                 uart_connect_btn.disabled = true;
                 uart_load_server_fw_btn.disabled = true;
                 uart_write_device_type_btn.disabled = true;
 
                 const success = await writeDeviceTypeSettings(1);
                 if (success) {
-                    uartLog('Standalone Type write successful. Soft Resetting MCU.');
-                    uart_swrite_span.innerHTML = 'Type OK! Resetting...';
-                    await uartSoftResetMSU();
-                    uart_swrite_span.innerHTML = 'Type OK! Done.';
+                    if (txdOnly()) {
+                        uartLog("Type written.");
+                        uart_swrite_span.innerHTML = "Type OK! Done.";
+                        try { await uartSoftResetMSU(); } catch (e) {}
+                    } else {
+                        uartLog("Type written. Starting the firmware to read the BLE name and the log.");
+                        uart_swrite_span.innerHTML = "Type OK! Starting...";
+                        const named = await presentAfterFlash();
+                        if (!named) uart_swrite_span.innerHTML = "Type OK! Done.";
+                    }
                 }
 
                 uart_connect_btn.disabled = false;
                 uart_bunlock_btn.disabled = false;
                 uart_berase_btn.disabled = false;
                 uart_breset_btn.disabled = false;
+                syncLogButton();
                 uart_load_server_fw_btn.disabled = false;
                 uart_write_device_type_btn.disabled = false;
                 if (uart_connect_btn.opened && uartFirmwareArray != null) {
@@ -7026,6 +8274,7 @@
                 uart_bunlock_btn.disabled = true;
                 uart_berase_btn.disabled = true;
                 uart_breset_btn.disabled = true;
+                uart_blog_btn.disabled = true;
                 uart_connect_btn.disabled = true;
                 uart_load_server_fw_btn.disabled = true;
                 uart_write_device_type_btn.disabled = true;
@@ -7044,15 +8293,19 @@
                     uartLog("Combined Write: Firmware failed. Skipping Device Type.");
                 }
 
-                if (fw_ok && type_ok) {
-                    uartLog("Combined Write: Firmware and Device Type successful. Soft Resetting MCU.");
-                    uart_swrite_span.innerHTML = 'Flash & Type OK! Resetting...';
-                    await uartSoftResetMSU();
-                    uart_swrite_span.innerHTML = 'Flash & Type OK! Done.';
+                if (txdOnly() && (fw_ok || type_ok)) {
+                    uartLog(fw_ok && type_ok ? "Firmware and device type written." : "Firmware written.");
+                    uart_swrite_span.innerHTML = fw_ok && type_ok ? "Flash & Type OK! Done." : "FW OK! Done (type failed).";
+                    try { await uartSoftResetMSU(); } catch (e) {}
+                } else if (fw_ok && type_ok) {
+                    uartLog("Firmware and device type written. Starting the firmware to read the BLE name and the log.");
+                    uart_swrite_span.innerHTML = "Flash & Type OK! Starting...";
+                    const named = await presentAfterFlash();
+                    if (!named) uart_swrite_span.innerHTML = "Flash & Type OK! Done.";
                 } else if (fw_ok && !type_ok) {
-                    uartLog("Combined Write: Firmware OK, but Device Type failed. Soft Resetting MCU (FW might be applied).");
-                    await uartSoftResetMSU();
-                    uart_swrite_span.innerHTML = uart_swrite_span.innerHTML.replace('!', '! Done (with Type Error).');
+                    uartLog("Firmware written, device type failed. Starting the firmware anyway.");
+                    const named = await presentAfterFlash();
+                    if (!named) uart_swrite_span.innerHTML = "FW OK! Done (type failed).";
                 } else {
                     uartLog("Combined Write: FW Failed.");
                 }
@@ -7061,6 +8314,7 @@
                 uart_bunlock_btn.disabled = false;
                 uart_berase_btn.disabled = false;
                 uart_breset_btn.disabled = false;
+                syncLogButton();
                 uart_load_server_fw_btn.disabled = false;
                 uart_write_device_type_btn.disabled = false;
                 if (uart_connect_btn.opened && uartFirmwareArray != null) {
@@ -7076,10 +8330,12 @@
                 uart_bunlock_btn.disabled = true;
                 uart_berase_btn.disabled = true;
                 uart_breset_btn.disabled = true;
+                uart_blog_btn.disabled = true;
                 uart_connect_btn.disabled = true;
                 uart_load_server_fw_btn.disabled = true;
                 uart_write_device_type_btn.disabled = true;
 
+                await ensureFlashBaud();
                 await uartActivate(uart_uatime_select.value);
                 uart_swrite_span.innerHTML = 'Unlocking...';
                 uartLog('Flash Unlocking...');
@@ -7093,6 +8349,7 @@
                 uart_bunlock_btn.disabled = false;
                 uart_berase_btn.disabled = false;
                 uart_breset_btn.disabled = false;
+                syncLogButton();
                 uart_load_server_fw_btn.disabled = false;
                 uart_write_device_type_btn.disabled = false;
                 if (uart_connect_btn.opened && uartFirmwareArray != null) {
@@ -7107,10 +8364,12 @@
                 uart_bunlock_btn.disabled = true;
                 uart_berase_btn.disabled = true;
                 uart_breset_btn.disabled = true;
+                uart_blog_btn.disabled = true;
                 uart_connect_btn.disabled = true;
                 uart_load_server_fw_btn.disabled = true;
                 uart_write_device_type_btn.disabled = true;
 
+                await ensureFlashBaud();
                 await uartActivate(uart_uatime_select.value);
                 uart_swrite_span.innerHTML = 'Erasing...';
                 uartLog('Flash Erase All (approx. 3.5 sec)...');
@@ -7124,6 +8383,7 @@
                 uart_bunlock_btn.disabled = false;
                 uart_berase_btn.disabled = false;
                 uart_breset_btn.disabled = false;
+                syncLogButton();
                 uart_load_server_fw_btn.disabled = false;
                 uart_write_device_type_btn.disabled = false;
                 if (uart_connect_btn.opened && uartFirmwareArray != null) {
@@ -7138,21 +8398,79 @@
                 uart_bunlock_btn.disabled = true;
                 uart_berase_btn.disabled = true;
                 uart_breset_btn.disabled = true;
+                uart_blog_btn.disabled = true;
                 uart_connect_btn.disabled = true;
                 uart_load_server_fw_btn.disabled = true;
                 uart_write_device_type_btn.disabled = true;
 
-                await uartActivate(uart_uatime_select.value);
-                uartLog('Soft Reset MCU');
-                uart_swrite_span.innerHTML = 'Resetting...';
-                await uartSoftResetMSU();
-                uart_swrite_span.innerHTML = 'Reset Done.';
-                uartLog('Reset Done.');
+                if (fwLogOn) {
+                    const want = logBaud();
+                    if (portBaud !== want) {
+                        uartLog("Firmware log at " + want + " baud.");
+                        await reopenAt(want);
+                        fwLine = "";
+                        fwSawName = false;
+                        fwLogOn = true;
+                        await startRx();
+                        setUartField("uart-st-link", logLinkText(want));
+                    }
+                    uartLog("Soft Reset MCU");
+                    uart_swrite_span.innerHTML = "Resetting...";
+                    await uartSerialController.port.setSignals({ dataTerminalReady: true, requestToSend: true });
+                    await uartDelay(80);
+                    fwLine = "";
+                    await releaseReset();
+                    uart_swrite_span.innerHTML = "Reset Done.";
+                    uartLog("Reset Done.");
+                } else {
+                    await ensureFlashBaud();
+                    await uartActivate(uart_uatime_select.value);
+                    uartLog('Soft Reset MCU');
+                    uart_swrite_span.innerHTML = 'Resetting...';
+                    await uartSoftResetMSU();
+                    uart_swrite_span.innerHTML = 'Reset Done.';
+                    uartLog('Reset Done.');
+                }
 
                 uart_connect_btn.disabled = false;
                 uart_bunlock_btn.disabled = false;
                 uart_berase_btn.disabled = false;
                 uart_breset_btn.disabled = false;
+                syncLogButton();
+                uart_load_server_fw_btn.disabled = false;
+                uart_write_device_type_btn.disabled = false;
+                if (uart_connect_btn.opened && uartFirmwareArray != null) {
+                    uart_fwriter_btn.disabled = false;
+                    uart_bwrite_and_type_btn.disabled = false;
+                }
+            };
+
+            uart_blog_btn.onclick = async function () {
+                if (!uart_connect_btn.opened || txdOnly()) return;
+                uart_fwriter_btn.disabled = true;
+                uart_bwrite_and_type_btn.disabled = true;
+                uart_bunlock_btn.disabled = true;
+                uart_berase_btn.disabled = true;
+                uart_breset_btn.disabled = true;
+                uart_blog_btn.disabled = true;
+                uart_connect_btn.disabled = true;
+                uart_load_server_fw_btn.disabled = true;
+                uart_write_device_type_btn.disabled = true;
+
+                uart_swrite_span.innerHTML = "Log...";
+                try {
+                    await startFwLog();
+                    uart_swrite_span.innerHTML = "Log on.";
+                } catch (e) {
+                    uartLog("Firmware log: " + ((e && e.message) ? e.message : e));
+                    uart_swrite_span.innerHTML = "Log failed.";
+                }
+
+                uart_connect_btn.disabled = false;
+                uart_bunlock_btn.disabled = false;
+                uart_berase_btn.disabled = false;
+                uart_breset_btn.disabled = false;
+                syncLogButton();
                 uart_load_server_fw_btn.disabled = false;
                 uart_write_device_type_btn.disabled = false;
                 if (uart_connect_btn.opened && uartFirmwareArray != null) {
@@ -7178,6 +8496,9 @@
                 }
             }, false);
 
+            uart$("uart_sws_only").addEventListener("change", syncUartWire);
+            syncUartWire();
+
             class UARTSerialController {
                 async init(init_cb) {
                     if ('serial' in navigator) {
@@ -7186,9 +8507,11 @@
                             this.port = await navigator.serial.requestPort();
                             await this.port.open({
                                 baudRate: parseInt(uart_ubaud_select.value),
-                                bufferSize: 240,
+                                bufferSize: 8192,
                             });
                             this.writer = this.port.writable.getWriter();
+                            await startRx();
+                            portBaud = parseInt(uart_ubaud_select.value, 10);
                             uartLog('DTR, RTS on.');
                             await this.port.setSignals({
                                 dataTerminalReady: false,
@@ -7196,10 +8519,12 @@
                             });
                             uart_connect_btn.value = 'Close';
                             uartLog('USB-COM opened.');
+                            await probeRxOnOpen();
                             uart_connect_btn.opened = true;
                             uart_berase_btn.disabled = false;
                             uart_bunlock_btn.disabled = false;
                             uart_breset_btn.disabled = false;
+                            syncLogButton();
                             uart_load_server_fw_btn.disabled = false;
                             uart_write_device_type_btn.disabled = false;
 
@@ -7221,6 +8546,7 @@
                             uart_berase_btn.disabled = true;
                             uart_bunlock_btn.disabled = true;
                             uart_breset_btn.disabled = true;
+                            uart_blog_btn.disabled = true;
                             uart_fwriter_btn.disabled = true;
                             uart_bwrite_and_type_btn.disabled = true;
                             uart_load_server_fw_btn.disabled = true;
@@ -7237,6 +8563,7 @@
                         uart_bunlock_btn.disabled = true;
                         uart_berase_btn.disabled = true;
                         uart_breset_btn.disabled = true;
+                        uart_blog_btn.disabled = true;
                         uart_fwriter_btn.disabled = true;
                         uart_bwrite_and_type_btn.disabled = true;
                         uart_load_server_fw_btn.disabled = true;
@@ -7261,6 +8588,16 @@
                     });
                 }
                 async close() {
+                    rxdKnown = null;
+                    rxdDetected = false;
+                    floaderResident = false;
+                    linkFast = false;
+                    fwLogOn = false;
+                    fwLine = "";
+                    portBaud = 0;
+                    resetUartStatus();
+                    syncUartWire();
+                    await stopRx();
                     uart_fwriter_btn.disabled = true;
                     uart_bwrite_and_type_btn.disabled = true;
                     uart_swrite_span.innerHTML = 'Open COM & Select file';
@@ -7283,6 +8620,7 @@
                     uart_bunlock_btn.disabled = true;
                     uart_berase_btn.disabled = true;
                     uart_breset_btn.disabled = true;
+                    uart_blog_btn.disabled = true;
                     uart_load_server_fw_btn.disabled = true;
                     uart_write_device_type_btn.disabled = true;
                     uartLog('USB-COM closed.');
