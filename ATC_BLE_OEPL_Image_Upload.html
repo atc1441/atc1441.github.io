@@ -6992,6 +6992,9 @@
             var linkFast = false;
             var mboxFlashSize = 0;
             var portBaud = 0;
+            var portBuffer = 0;
+            const TXD_BUFFER = 240;
+            const RX_BUFFER = 65536;
             var fwLogOn = false;
             var fwLine = "";
             var fwSawName = false;
@@ -7813,7 +7816,8 @@
                 }
             }
 
-            async function reopenAt(baud) {
+            async function reopenAt(baud, bufferSize) {
+                const size = bufferSize || RX_BUFFER;
                 fwLogOn = false;
                 flushFwLine();
                 await stopRx();
@@ -7824,9 +7828,10 @@
                 }
                 if (ctl.port) {
                     try { await ctl.port.close(); } catch (e) {}
-                    await ctl.port.open({ baudRate: baud, bufferSize: 65536 });
+                    await ctl.port.open({ baudRate: baud, bufferSize: size });
                     ctl.writer = ctl.port.writable.getWriter();
                     portBaud = baud;
+                    portBuffer = size;
                     await ctl.port.setSignals({ dataTerminalReady: true, requestToSend: true });
                     await uartDelay(80);
                 }
@@ -7843,10 +7848,12 @@
                 if (!ctl || !ctl.port || !uart_connect_btn.opened) return;
                 const want = parseInt(uart_ubaud_select.value, 10);
                 fwLogOn = false;
-                if (portBaud === want) return;
+                /* Direct SWS (unlock, erase, reset, TXD upload) needs the
+                   small buffer. A large one lets write() return before the
+                   UART is done, so the 300 ms erase wait is already over. */
+                if (portBaud === want && portBuffer === TXD_BUFFER && !rxOn) return;
                 uartLog("Back to " + want + " baud.");
-                await reopenAt(want);
-                await startRx();
+                await reopenAt(want, TXD_BUFFER);
                 await releaseReset();
             }
 
@@ -7855,7 +7862,7 @@
             async function armLoaderBaud(baud) {
                 const ctl = uartSerialController;
                 if (!ctl || !ctl.port || !uart_connect_btn.opened) return;
-                if (portBaud === baud && !fwLogOn) return;
+                if (portBaud === baud && portBuffer >= 8192 && !fwLogOn) return;
                 floaderResident = false;
                 linkFast = false;
                 uartLog("Loader at " + baud + " baud.");
@@ -7968,9 +7975,21 @@
             }
             /* FLO_END */
 
+            async function prepareTxdPort() {
+                const selected = parseInt(uart_ubaud_select.value, 10) || 921600;
+                const onLadder = portBaud === 115200 || portBaud === 230400 || portBaud === 460800;
+                const want = (!swsOnly() && onLadder) ? portBaud : selected;
+                await stopRx();
+                fwLogOn = false;
+                if (portBaud === want && portBuffer === TXD_BUFFER) return;
+                uartLog("TXD upload at " + want + " baud.");
+                await reopenAt(want, TXD_BUFFER);
+            }
+
             async function writeTxdRange(addr, data, doneBase, total, doneLabel, settleMs) {
                 const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
                 const settle = settleMs == null ? 1500 : settleMs;
+                await prepareTxdPort();
                 await uartActivate(uart_uatime_select.value);
                 await uartFlashWriteEnable();
                 await uartFlashUnlock();
@@ -8102,7 +8121,6 @@
                     uartLog("FlashWrite: No firmware or port not open.");
                     return false;
                 }
-                if (swsOnly() || rxdKnown === false) await ensureFlashBaud();
                 let t = new Date().getTime();
                 uartLog("Starting firmware flash process...");
                 beginFlashJob("Starting");
@@ -8127,7 +8145,6 @@
                     alert("UART Port is not open.");
                     return false;
                 }
-                if (swsOnly() || rxdKnown === false) await ensureFlashBaud();
                 const selectedHwTypeValue = parseInt(uart_device_type_select.value);
                 if (isNaN(selectedHwTypeValue)) {
                     uartLog("Invalid device type selected for OTP write.");
@@ -8512,6 +8529,7 @@
                             this.writer = this.port.writable.getWriter();
                             await startRx();
                             portBaud = parseInt(uart_ubaud_select.value, 10);
+                            portBuffer = 8192;
                             uartLog('DTR, RTS on.');
                             await this.port.setSignals({
                                 dataTerminalReady: false,
@@ -8595,6 +8613,7 @@
                     fwLogOn = false;
                     fwLine = "";
                     portBaud = 0;
+                    portBuffer = 0;
                     resetUartStatus();
                     syncUartWire();
                     await stopRx();
