@@ -1592,6 +1592,11 @@
                             <input type="checkbox" id="conf_epd_ENABLE_INVERT" />
                             <label for="conf_epd_ENABLE_INVERT">Invert ENABLE Pin</label>
                         </div>
+                        <div>
+                            <input type="checkbox" id="conf_epd_NO_DEEP_SLEEP" />
+                            <label for="conf_epd_NO_DEEP_SLEEP"
+                                title="UC panels only: send power-off but not deep sleep. Some boards keep a booster running when the controller stops driving its control pins.">Skip panel deep sleep</label>
+                        </div>
                         <hr style="border-color: var(--panel-line); margin: 6px 0;" />
                         <div><label>Pull CFG Sleep:</label><select class="pull-type-select"
                                 id="conf_epd_PIN_CONFIG_SLEEP"></select></div>
@@ -1647,6 +1652,12 @@
                     <legend>Other Pins</legend>
                     <div><label>ADC Pin:</label><select class="gpio-select" id="conf_ADC_pinout"></select></div>
                     <div><label>UART TX Pin:</label><select class="gpio-select" id="conf_UART_pinout"></select></div>
+                    <div><label>Sensor SDA:</label><select class="gpio-select" id="conf_sensor_SDA"></select></div>
+                    <div><label>Sensor SCL:</label><select class="gpio-select" id="conf_sensor_SCL"></select></div>
+                    <div id="conf_sensor_note" class="ll-note" style="display:none;">
+                        This firmware does not carry the sensor pinout in its configuration,
+                        so these two are shown but not sent.
+                    </div>
                 </fieldset>
                 <textarea id="dynamicConfigPayload" rows="4" readonly placeholder="Generated Payload HEX"></textarea>
             </div>
@@ -1786,6 +1797,8 @@
                     <div><strong>ADC RAW:</strong> <span id="status-adc-raw">N/A</span></div>
                     <div><strong>ADC Temperature:</strong> <span id="status-adc-temp">N/A</span></div>
                     <div><strong>EPD Temperature:</strong> <span id="status-epd-temp">N/A</span></div>
+                    <div><strong>Sensor Temperature:</strong> <span id="status-sht-temp">N/A</span></div>
+                    <div><strong>Sensor Humidity:</strong> <span id="status-sht-rh">N/A</span></div>
                     <div><strong>Last Updated:</strong> <span id="status-timestamp">N/A</span></div>
                 </div>
                 <div id="debug-chart-container">
@@ -2217,6 +2230,7 @@
             { id: 49, name: "49: 420 HS BWR UC V2" },
             { id: 50, name: "50: 1020 HS BWR SSD" },
             { id: 51, name: "51: 350 HS BWR JD" },
+            { id: 52, name: "52: 290 SONOFF BW UC" },
         ];
         const gpioPins = {
             "None": 0x0000,
@@ -2267,7 +2281,15 @@
         const SIZEOF_DEFAULT_SETTINGS_OLD = 41; // pre GUI-rotation-field firmware, still readable
         const DEFAULT_SETTINGS_CFG_VERSION = 2;
         const DEFAULT_SETTINGS_CFG_VERSION_OLD = 1;
-        const SIZEOF_SCREEN_PINOUT = 26;
+        // 27 since the panel gained NO_DEEP_SLEEP. A firmware without it sends
+        // 26 and the parser below falls back to that, so both are readable.
+        const SIZEOF_SCREEN_PINOUT = 27;
+        const SIZEOF_SCREEN_PINOUT_OLD = 26;
+        const SIZEOF_SENSOR_PINOUT = 4;
+        // Set from what a readout actually contained. Starts false, so a page
+        // that has not read anything sends the short form - which every
+        // firmware accepts, including the ones that do carry the sensor.
+        let dynCfgHasSensor = false;
         const SIZEOF_LED_PINOUT = 7;
         const SIZEOF_NFC_PINOUT = 8;
         const SIZEOF_FLASH_PINOUT = 8;
@@ -2953,6 +2975,28 @@
             ['has_pin', 'u8'], ['locked', 'u8'], ['relock_s', 'u8'],
             ['ble_mac', 6], ['oepl_mac', 8],
         ];
+        // Appended by a later firmware, behind everything above, and read only
+        // when the record reaches that far. That keeps one page working with a
+        // tag that has them and with one that does not: the record version
+        // stays 1 and the length says what is in it, which is the same way the
+        // tag's advertisement tells its own extra fields apart. Byte 1 carries
+        // where the build stamp starts, so "long enough" is a number the tag
+        // itself supplies rather than one this page has to assume.
+        const SYSINFO_FIELDS_SHT = [
+            ['sht_valid', 'u8'], ['sht_temp', 'i16'], ['sht_rh', 'u16'],
+        ];
+        const SYSINFO_CAPS = [
+            [0x0001, 'LED'], [0x0002, 'compression'], [0x0004, 'custom LUTs'],
+            [0x0008, 'alt LUT size'], [0x0010, 'ext power'], [0x0020, 'wake button'],
+            [0x0040, 'NFC'], [0x0080, 'NFC wake'], [0x0100, 'BLE'],
+            [0x0200, 'extended advert'], [0x0400, 'humidity'],
+        ];
+        function capNames(c) {
+            const on = SYSINFO_CAPS.filter(([bit]) => c & bit).map(([, n]) => n);
+            const rest = c & ~SYSINFO_CAPS.reduce((a, [bit]) => a | bit, 0);
+            if (rest) on.push('unknown ' + '0x' + rest.toString(16).toUpperCase());
+            return on.length ? ' (' + on.join(', ') + ')' : '';
+        }
         // Kind 0 is "nobody has looked yet", not "there is none": the chip is
         // identified the first time something uses it, and a readout
         // deliberately does not probe - probing leaves this IC answering the
@@ -3235,15 +3279,27 @@
             const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
             const v = {};
             let at = 0;
-            for (const [name, type] of SYSINFO_FIELDS) {
-                if (typeof type === 'number') {
-                    v[name] = b.slice(at, at + type);
-                    at += type;
-                } else if (type === 'u8') { v[name] = dv.getUint8(at); at += 1; }
-                else if (type === 'i8') { v[name] = dv.getInt8(at); at += 1; }
-                else if (type === 'u16') { v[name] = dv.getUint16(at, true); at += 2; }
-                else { v[name] = dv.getUint32(at, true); at += 4; }
-            }
+            const take = fields => {
+                for (const [name, type] of fields) {
+                    if (typeof type === 'number') {
+                        v[name] = b.slice(at, at + type);
+                        at += type;
+                    } else if (type === 'u8') { v[name] = dv.getUint8(at); at += 1; }
+                    else if (type === 'i8') { v[name] = dv.getInt8(at); at += 1; }
+                    else if (type === 'u16') { v[name] = dv.getUint16(at, true); at += 2; }
+                    else if (type === 'i16') { v[name] = dv.getInt16(at, true); at += 2; }
+                    else { v[name] = dv.getUint32(at, true); at += 4; }
+                }
+            };
+            const width = fields => fields.reduce((a, [, t]) =>
+                a + (typeof t === 'number' ? t
+                    : (t === 'u8' || t === 'i8') ? 1
+                    : (t === 'u16' || t === 'i16') ? 2 : 4), 0);
+            take(SYSINFO_FIELDS);
+            // Optional, and in the order the firmware appends them: each group
+            // is taken only if the fixed part the tag announced reaches that
+            // far. An older tag simply stops here.
+            if (at + width(SYSINFO_FIELDS_SHT) <= v.fixed_len) take(SYSINFO_FIELDS_SHT);
             if (at !== v.fixed_len) {
                 throw new Error('the tag puts its build stamp at byte ' +
                     v.fixed_len + ', this page reads ' + at +
@@ -3370,12 +3426,21 @@
             row('version', v.fw_version);
             row('built', v.build);
             row('image size', v.fw_size + ' bytes');
-            row('capabilities', hex(v.capabilities, 4));
+            row('capabilities', hex(v.capabilities, 4) + capNames(v.capabilities));
 
             head('Right now');
             row('battery', v.battery_mv + ' mV');
             row('temperature', v.adc_temp + ' \u00B0C (raw ' + v.adc_temp_raw + ')');
             row('panel temperature', v.epd_temp + ' \u00B0C');
+            // Only when the tag sent them. The value the tag reports to the
+            // access point and in its advertisement is this one when it is
+            // valid, and the ADC reading above only when it is not.
+            if (v.sht_valid !== undefined) {
+                row('sensor', v.sht_valid
+                    ? (v.sht_temp / 100).toFixed(2) + ' \u00B0C, ' +
+                      (v.sht_rh / 100).toFixed(2) + ' %rH'
+                    : 'fitted but no reading yet');
+            }
             row('uptime', Math.floor(v.uptime_ms / 60000) + ' min');
             row('woke by', SYSINFO_WAKE[v.wakeup_reason] || v.wakeup_reason);
             row('panel', v.epd_update_state ? 'updating (state ' + v.epd_update_state + ')' : 'idle');
@@ -3436,8 +3501,13 @@
                     grid.appendChild(val);
                 }
             }
+            // The sensor reading joins the line only when the tag sent one:
+            // a firmware without the fields, or one whose sensor has not
+            // answered yet, leaves the line exactly as it was.
             addLog('Tag info: firmware ' + v.fw_version + ' built ' + v.build +
-                ', ' + v.battery_mv + ' mV, ' + v.adc_temp + ' C');
+                ', ' + v.battery_mv + ' mV, ' + v.adc_temp + ' C' +
+                (v.sht_valid ? ', sensor ' + (v.sht_temp / 100).toFixed(2) + ' C '
+                    + (v.sht_rh / 100).toFixed(2) + ' %rH' : ''));
 
             applyTagSettingsToUI(v);
         }
@@ -4385,15 +4455,37 @@
                             const timeString = timestamp.toLocaleTimeString();
                             const dateTimeString = timestamp.toLocaleString();
 
-                            const statusString = `Status - Battery: ${batteryVoltage}mV, Raw ADC: ${adcTempRaw}, ADC Temp: ${signedAdcTemp}°C, EPD Temp: ${signedEpdTemp}°C`;
+                            // Appended by a later firmware. Six bytes is the
+                            // old answer and stays readable; eleven carries the
+                            // sensor as well, big endian like the rest.
+                            let shtTemp, shtRh, shtText = 'not reported';
+                            if (payloadBytes.length >= 11) {
+                                const valid = payloadBytes[6];
+                                const rawT = (payloadBytes[7] << 8) | payloadBytes[8];
+                                const t = rawT > 32767 ? rawT - 65536 : rawT;
+                                const rh = (payloadBytes[9] << 8) | payloadBytes[10];
+                                if (valid) {
+                                    shtTemp = t / 100;
+                                    shtRh = rh / 100;
+                                    shtText = `${shtTemp.toFixed(2)} °C, ${shtRh.toFixed(2)} %rH`;
+                                } else {
+                                    shtText = 'fitted but no reading yet';
+                                }
+                            }
+                            const statusString = `Status - Battery: ${batteryVoltage}mV, Raw ADC: ${adcTempRaw}, ADC Temp: ${signedAdcTemp}°C, EPD Temp: ${signedEpdTemp}°C` +
+                                (payloadBytes.length >= 11 ? `, Sensor: ${shtText}` : '');
                             addLog(statusString);
                             document.getElementById('status-battery').textContent = `${batteryVoltage} mV`;
                             document.getElementById('status-adc-raw').textContent = `${adcTempRaw}`;
                             document.getElementById('status-adc-temp').textContent = `${signedAdcTemp} °C`;
                             document.getElementById('status-epd-temp').textContent = `${signedEpdTemp} °C`;
+                            document.getElementById('status-sht-temp').textContent =
+                                shtTemp === undefined ? shtText : `${shtTemp.toFixed(2)} °C`;
+                            document.getElementById('status-sht-rh').textContent =
+                                shtRh === undefined ? shtText : `${shtRh.toFixed(2)} %rH`;
                             document.getElementById('status-timestamp').textContent = dateTimeString;
 
-                            addChartData(timeString, batteryVoltage, adcTempRaw, signedAdcTemp, signedEpdTemp);
+                            addChartData(timeString, batteryVoltage, adcTempRaw, signedAdcTemp, signedEpdTemp, shtTemp, shtRh);
 
                         } else {
                             addLog(`Debug info payload too short (${payloadBytes.length} bytes). Expected 6.`);
@@ -4709,6 +4801,7 @@
             return ((d[i] | (d[i + 1] << 8) | (d[i + 2] << 16)) + d[i + 3] * 0x1000000) >>> 0;
         }
         function i8(d, i) { return d[i] > 127 ? d[i] - 256 : d[i]; }
+        function i16(d, i) { const x = u16(d, i); return x > 32767 ? x - 65536 : x; }
 
         /** Classic hex dump with an ASCII column. */
         function llHexDump(base, bytes, width) {
@@ -4774,7 +4867,15 @@
                     'battery level      ' + d[6] + ' %\n' +
                     'unix time (local)  ' + u32(d, 7) + '\n' +
                     'uptime ms          ' + u32(d, 11) + '\n' +
-                    'wakeup reason      ' + hx(d[15]));
+                    'wakeup reason      ' + hx(d[15]) +
+                    // Appended by a later firmware: shown when the answer is
+                    // long enough to hold them, left out when it is not, so the
+                    // same page serves both.
+                    (d.length >= 21
+                        ? '\nsht4x valid        ' + d[16] +
+                          '\nsht4x temperature  ' + (i16(d, 17) / 100).toFixed(2) + ' C' +
+                          '\nsht4x humidity     ' + (u16(d, 19) / 100).toFixed(2) + ' %rH'
+                        : '\nsht4x              (not in this firmware\'s answer)'));
             } catch (e) { llErr('ll-sys-out', e); }
         }
 
@@ -6145,6 +6246,7 @@
                     pinoutHex += toHexUint8(parseInt(document.getElementById('conf_epd_PIN_CONFIG_SLEEP').value));
                     pinoutHex += toHexUint8(parseInt(document.getElementById('conf_epd_PIN_ENABLE').value));
                     pinoutHex += toHexUint8(parseInt(document.getElementById('conf_epd_PIN_ENABLE_SLEEP').value));
+                    pinoutHex += toHexUint8(document.getElementById('conf_epd_NO_DEEP_SLEEP').checked ? 1 : 0);
                     if (pinoutHex.length !== SIZEOF_SCREEN_PINOUT * 2) {
                         throw new Error("EPD pinout constructed length mismatch");
                     }
@@ -6190,6 +6292,13 @@
                     payload += pinoutHex;
                 } else {
                     payload += zeroPad(SIZEOF_FLASH_PINOUT);
+                }
+                // Only when a readout showed this firmware carries it. The tag
+                // accepts both lengths, so the short form is never wrong - it
+                // just leaves the sensor pinout as the tag already has it.
+                if (dynCfgHasSensor) {
+                    payload += toHexUint16LE(parseInt(document.getElementById('conf_sensor_SDA').value) || 0);
+                    payload += toHexUint16LE(parseInt(document.getElementById('conf_sensor_SCL').value) || 0);
                 }
                 document.getElementById('dynamicConfigPayload').value = payload;
                 return payload;
@@ -6264,12 +6373,32 @@
                 const flashEnabled = (readUint32LE_internal() !== 0);
                 document.getElementById('conf_ADC_pinout').value = readUint16LE_internal();
                 document.getElementById('conf_UART_pinout').value = readUint16LE_internal();
-                const pinoutsLen = (SIZEOF_SCREEN_PINOUT + SIZEOF_LED_PINOUT + SIZEOF_NFC_PINOUT + SIZEOF_FLASH_PINOUT) * 2;
-                if (hexData.length - offset > pinoutsLen) {
+                // What is left over says which shape this is, and nothing has to
+                // be versioned for that. The record grew twice: the GUI rotation
+                // byte, then NO_DEEP_SLEEP in the panel pinout and the sensor
+                // pinout at the end. Each combination has its own length.
+                const fixedPinouts = SIZEOF_LED_PINOUT + SIZEOF_NFC_PINOUT + SIZEOF_FLASH_PINOUT;
+                const rest = hexData.length / 2 - offset / 2;
+                let hasRotation, screenPinoutLen, hasSensor;
+                if (rest === 1 + SIZEOF_SCREEN_PINOUT + fixedPinouts + SIZEOF_SENSOR_PINOUT) {
+                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = true;
+                } else if (rest === 1 + SIZEOF_SCREEN_PINOUT + fixedPinouts) {
+                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = false;
+                } else if (rest === 1 + SIZEOF_SCREEN_PINOUT_OLD + fixedPinouts) {
+                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT_OLD; hasSensor = false;
+                } else if (rest === SIZEOF_SCREEN_PINOUT_OLD + fixedPinouts) {
+                    hasRotation = false; screenPinoutLen = SIZEOF_SCREEN_PINOUT_OLD; hasSensor = false;
+                } else {
+                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = false;
+                    addLog(`Config payload is ${hexData.length / 2}B, which is no shape this page knows - reading it as the current one.`);
+                }
+                dynCfgHasSensor = hasSensor;
+                document.getElementById('conf_sensor_note').style.display = hasSensor ? 'none' : '';
+                if (hasRotation) {
                     document.getElementById('conf_gui_rotation').value = readUint8_internal();
                 } else {
                     document.getElementById('conf_gui_rotation').value = 0;
-                    const expectedNew = 2 + SIZEOF_DEFAULT_SETTINGS + pinoutsLen / 2;
+                    const expectedNew = 2 + SIZEOF_DEFAULT_SETTINGS + 1 + SIZEOF_SCREEN_PINOUT + fixedPinouts;
                     addLog(`Received config is not the current version (received v${DEFAULT_SETTINGS_CFG_VERSION_OLD}, ${hexData.length / 2}B; expected v${DEFAULT_SETTINGS_CFG_VERSION}, ${expectedNew}B).`);
                 }
                 document.getElementById('conf_epd_pinout_enabled').checked = epdEnabled;
@@ -6282,7 +6411,7 @@
                 togglePinoutSection('flash_pinout_details', flashEnabled);
                 // All four pinout blocks are always present in the payload (zero-padded
                 // when disabled), regardless of which ones are enabled.
-                const remainingExpectedBytes = SIZEOF_SCREEN_PINOUT + SIZEOF_LED_PINOUT + SIZEOF_NFC_PINOUT + SIZEOF_FLASH_PINOUT;
+                const remainingExpectedBytes = screenPinoutLen + fixedPinouts;
                 if (offset + remainingExpectedBytes * 2 > hexData.length) {
                     addLog(`Warning: Payload too short for pinout data. Parsing what's available.`);
                     return;
@@ -6303,8 +6432,13 @@
                     document.getElementById('conf_epd_PIN_CONFIG_SLEEP').value = readUint8_internal();
                     document.getElementById('conf_epd_PIN_ENABLE').value = readUint8_internal();
                     document.getElementById('conf_epd_PIN_ENABLE_SLEEP').value = readUint8_internal();
+                    // Appended later. A firmware without it sends one byte less
+                    // in this block, and then there is nothing here to read.
+                    document.getElementById('conf_epd_NO_DEEP_SLEEP').checked =
+                        screenPinoutLen > SIZEOF_SCREEN_PINOUT_OLD
+                            ? (readUint8_internal() !== 0) : false;
                 } else {
-                    offset += SIZEOF_SCREEN_PINOUT * 2; // still present as zero padding
+                    offset += screenPinoutLen * 2; // still present as zero padding
                 }
                 if (ledEnabled) {
                     document.getElementById('conf_led_R').value = readUint16LE_internal();
@@ -6329,6 +6463,10 @@
                     document.getElementById('conf_flash_MOSI').value = readUint16LE_internal();
                 } else {
                     offset += SIZEOF_FLASH_PINOUT * 2;
+                }
+                if (hasSensor) {
+                    document.getElementById('conf_sensor_SDA').value = readUint16LE_internal();
+                    document.getElementById('conf_sensor_SCL').value = readUint16LE_internal();
                 }
                 if (offset !== hexData.length) {
                     addLog(`Warning: Dynamic config parsed, but ${(hexData.length - offset) / 2} bytes remain unparsed.`);
@@ -6554,6 +6692,8 @@
             const adcRawColor = 'rgba(255, 159, 64, 1)';
             const tempColor = 'rgba(54, 162, 235, 1)';
             const epdTempColor = 'rgba(75, 192, 192, 1)';
+            const shtTempColor = 'rgba(153, 102, 255, 1)';
+            const humidityColor = 'rgba(0, 200, 120, 1)';
 
             myDebugChart = new Chart(ctx, {
                 type: 'line',
@@ -6592,6 +6732,24 @@
                         borderColor: epdTempColor,
                         backgroundColor: 'rgba(75, 192, 192, 0.2)',
                         yAxisID: 'y_temp',
+                        tension: 0.1,
+                        pointRadius: 4,
+                        borderWidth: 2,
+                    }, {
+                        label: 'Sensor Temp (°C)',
+                        data: [],
+                        borderColor: shtTempColor,
+                        backgroundColor: 'rgba(153, 102, 255, 0.2)',
+                        yAxisID: 'y_temp',
+                        tension: 0.1,
+                        pointRadius: 4,
+                        borderWidth: 2,
+                    }, {
+                        label: 'Humidity (%rH)',
+                        data: [],
+                        borderColor: humidityColor,
+                        backgroundColor: 'rgba(0, 200, 120, 0.2)',
+                        yAxisID: 'y_rh',
                         tension: 0.1,
                         pointRadius: 4,
                         borderWidth: 2,
@@ -6643,6 +6801,19 @@
                             suggestedMin: -20,
                             suggestedMax: 50
                         },
+                        y_rh: {
+                            type: 'linear',
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Humidity (%rH)',
+                                color: humidityColor
+                            },
+                            ticks: { color: humidityColor },
+                            grid: { drawOnChartArea: false },
+                            suggestedMin: 0,
+                            suggestedMax: 100
+                        },
                         y_adc_raw: {
                             type: 'linear',
                             position: 'right',
@@ -6668,7 +6839,10 @@
             });
         }
 
-        function addChartData(timestamp, battery, adcRaw, adcTemp, epdTemp) {
+        // shtTemp and humidity are null for a firmware that does not report
+        // them: Chart.js leaves a gap rather than drawing a zero, so an older
+        // tag simply has two flat-empty series instead of two wrong ones.
+        function addChartData(timestamp, battery, adcRaw, adcTemp, epdTemp, shtTemp, humidity) {
             if (!myDebugChart) return;
 
             myDebugChart.data.labels.push(timestamp);
@@ -6676,6 +6850,8 @@
             myDebugChart.data.datasets[1].data.push(adcRaw);
             myDebugChart.data.datasets[2].data.push(adcTemp);
             myDebugChart.data.datasets[3].data.push(epdTemp);
+            myDebugChart.data.datasets[4].data.push(shtTemp === undefined ? null : shtTemp);
+            myDebugChart.data.datasets[5].data.push(humidity === undefined ? null : humidity);
 
             if (myDebugChart.data.labels.length > MAX_CHART_POINTS) {
                 myDebugChart.data.labels.shift();
