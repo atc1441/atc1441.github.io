@@ -7198,7 +7198,6 @@
             var txdBytesOut = 0;
             var fwLogOn = false;
             var fwLine = "";
-            var fwSawName = false;
             const FW_LOG_BAUD = 1000000;
             const MBOX_SWS = 0x4E000;
             const MBOX_B64 = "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";
@@ -7347,39 +7346,6 @@
                 for (let i = 0; i < 14; i++) x ^= raw[i];
                 if ((x & 255) !== raw[14]) return "invalid";
                 return deviceTypeName(raw[12] | (raw[13] << 8));
-            }
-
-            function parseFwCfg(raw) {
-                const fail = (reason) => ({ ok: false, crcOk: false, reason: reason, name: "", mac: "", mac8: "" });
-                if (!raw || raw.length < 16) return fail("cfg too short");
-                const u32 = (o) => (raw[o] | (raw[o + 1] << 8) | (raw[o + 2] << 16) | (raw[o + 3] << 24)) >>> 0;
-                const magic = u32(0);
-                const version = u32(4);
-                const len = u32(8);
-                if (magic !== 0xABDC0E98) return fail("cfg not written yet");
-                if ((version !== 21 && version !== 22) || len < 102 || len > raw.length) return fail("cfg version " + version);
-                let x = 0;
-                for (let i = 0; i < len - 1; i++) x ^= raw[i];
-                const crcOk = (x & 255) === raw[len - 1];
-                const nameLen = raw[101];
-                let name = "";
-                if (nameLen > 0 && nameLen <= 40) {
-                    for (let i = 0; i < nameLen; i++) {
-                        const c = raw[61 + i];
-                        if (c < 32 || c > 126) { name = ""; break; }
-                        name += String.fromCharCode(c);
-                    }
-                }
-                if (!name) return fail(crcOk ? "cfg has no name" : "cfg check failed");
-                const hex = (o, n) => {
-                    let s = "";
-                    for (let i = 0; i < n; i++) {
-                        if (i) s += ":";
-                        s += uartHex(raw[o + i], 2);
-                    }
-                    return s;
-                };
-                return { ok: true, crcOk: crcOk, reason: crcOk ? "" : "cfg check failed", name: name, mac: hex(55, 6), mac8: hex(47, 8) };
             }
 
             function chipLabel(id) {
@@ -7542,7 +7508,6 @@
                 if (!fwLine) return;
                 const line = fwLine;
                 fwLine = "";
-                if (line.indexOf("BLE Name:") === 0) fwSawName = true;
                 uartLog(escLog(line));
             }
 
@@ -8071,59 +8036,11 @@
                 await startRx();
             }
 
-            async function bootSoCfgIsSaved() {
-                /* The name is stored on the boot after the write. Those bytes
-                   come out at the log rate, so they are noise at this baud. */
-                fwLogOn = false;
-                clearRx();
-                await pulseReset();
-                const end = Date.now() + 2500;
-                while (Date.now() < end) {
-                    await uartDelay(100);
-                    clearRx();
-                }
-            }
-
-            function showFwCfg(info) {
-                if (!info || !info.ok) return false;
-                uartLog("BLE " + info.name + "  " + info.mac);
-                if (info.mac8 && info.mac8.slice(0, info.mac.length) !== info.mac) uartLog("MAC " + info.mac8);
-                if (!info.crcOk) uartLog("Cfg check failed");
-                if (uart_swrite_span) uart_swrite_span.innerHTML = "BLE " + escLog(info.name) + "  " + info.mac;
-                return true;
-            }
-
-            async function readSavedBle() {
-                await bootSoCfgIsSaved();
-                let info = null;
-                for (let attempt = 0; attempt < 2; attempt++) {
-                    const ok = await bringFloader(false);
-                    if (!ok) {
-                        uartLog("Loader did not answer, so the saved name was not read.");
-                        return false;
-                    }
-                    try {
-                        const raw = await mboxCall(2, UART_SETTINGS_ADDR + 15, 176, new Uint8Array(0), 1500);
-                        info = parseFwCfg(raw);
-                        if (info.ok) return showFwCfg(info);
-                    } catch (e) {
-                        info = { ok: false, reason: (e && e.message) ? e.message : String(e) };
-                    }
-                    if (attempt === 0) {
-                        uartLog("Cfg not ready. Letting the firmware start once more.");
-                        await bootSoCfgIsSaved();
-                    }
-                }
-                uartLog(info && info.reason ? info.reason : "Cfg has no BLE name yet.");
-                return false;
-            }
-
             async function startFwLog() {
                 const baud = logBaud();
                 uartLog("Firmware log at " + baud + " baud.");
                 await reopenAt(baud);
                 fwLine = "";
-                fwSawName = false;
                 fwLogOn = true;
                 await startRx();
                 await releaseReset();
@@ -8132,21 +8049,17 @@
                 setUartField("uart-st-link", logLinkText(baud));
             }
 
+            /* The saved BLE name and MAC used to be read back here: boot the
+               firmware, bring the loader up again, read the cfg block at
+               0x79000+15. It often did not come back and cost two resets, so
+               it is gone. The firmware prints the name in the log below. */
             async function presentAfterFlash() {
-                if (txdOnly()) return false;
-                uartLog("Starting the firmware so it can store the BLE name.");
-                let named = false;
-                try {
-                    named = await readSavedBle();
-                } catch (e) {
-                    uartLog("Cfg read failed: " + ((e && e.message) ? e.message : e));
-                }
+                if (txdOnly()) return;
                 try {
                     await startFwLog();
                 } catch (e) {
                     uartLog("Firmware log: " + ((e && e.message) ? e.message : e));
                 }
-                return named;
             }
 
             async function probeRxOnOpen() {
@@ -8465,10 +8378,10 @@
                         uart_swrite_span.innerHTML = "FW sent (TXD only, unverified)";
                         try { await uartSoftResetMSU(); } catch (e) {}
                     } else {
-                        uartLog("Firmware written. Starting it to read the BLE name and the log.");
+                        uartLog("Firmware written. Starting it and showing the log.");
                         uart_swrite_span.innerHTML = "FW OK! Starting...";
-                        const named = await presentAfterFlash();
-                        if (!named) uart_swrite_span.innerHTML = "FW OK! Done.";
+                        await presentAfterFlash();
+                        uart_swrite_span.innerHTML = "FW OK! Done.";
                     }
                 }
 
@@ -8503,10 +8416,10 @@
                         uart_swrite_span.innerHTML = "Type sent (TXD only, unverified)";
                         try { await uartSoftResetMSU(); } catch (e) {}
                     } else {
-                        uartLog("Type written. Starting the firmware to read the BLE name and the log.");
+                        uartLog("Type written. Starting the firmware and showing the log.");
                         uart_swrite_span.innerHTML = "Type OK! Starting...";
-                        const named = await presentAfterFlash();
-                        if (!named) uart_swrite_span.innerHTML = "Type OK! Done.";
+                        await presentAfterFlash();
+                        uart_swrite_span.innerHTML = "Type OK! Done.";
                     }
                 }
 
@@ -8557,14 +8470,14 @@
                         : "FW sent (TXD only, unverified; type failed)";
                     try { await uartSoftResetMSU(); } catch (e) {}
                 } else if (fw_ok && type_ok) {
-                    uartLog("Firmware and device type written. Starting the firmware to read the BLE name and the log.");
+                    uartLog("Firmware and device type written. Starting the firmware and showing the log.");
                     uart_swrite_span.innerHTML = "Flash & Type OK! Starting...";
-                    const named = await presentAfterFlash();
-                    if (!named) uart_swrite_span.innerHTML = "Flash & Type OK! Done.";
+                    await presentAfterFlash();
+                    uart_swrite_span.innerHTML = "Flash & Type OK! Done.";
                 } else if (fw_ok && !type_ok) {
                     uartLog("Firmware written, device type failed. Starting the firmware anyway.");
-                    const named = await presentAfterFlash();
-                    if (!named) uart_swrite_span.innerHTML = "FW OK! Done (type failed).";
+                    await presentAfterFlash();
+                    uart_swrite_span.innerHTML = "FW OK! Done (type failed).";
                 } else {
                     uartLog("Combined Write: FW Failed.");
                 }
@@ -8668,7 +8581,6 @@
                         uartLog("Firmware log at " + want + " baud.");
                         await reopenAt(want);
                         fwLine = "";
-                        fwSawName = false;
                         fwLogOn = true;
                         await startRx();
                         setUartField("uart-st-link", logLinkText(want));
