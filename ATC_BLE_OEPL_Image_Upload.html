@@ -1652,6 +1652,7 @@
                     <legend>Other Pins</legend>
                     <div><label>ADC Pin:</label><select class="gpio-select" id="conf_ADC_pinout"></select></div>
                     <div><label>UART TX Pin:</label><select class="gpio-select" id="conf_UART_pinout"></select></div>
+                    <div><label>Button Pin:</label><select class="gpio-select" id="conf_button_pinout"></select></div>
                     <div><label>Sensor SDA:</label><select class="gpio-select" id="conf_sensor_SDA"></select></div>
                     <div><label>Sensor SCL:</label><select class="gpio-select" id="conf_sensor_SCL"></select></div>
                     <div id="conf_sensor_note" class="ll-note" style="display:none;">
@@ -2070,13 +2071,11 @@
                         <label for="uart_butOpen">1. USB-COM:</label>
                         <input type="button" id="uart_butOpen" value="Open">
                         <label for="uart_ubaud" style="min-width:auto; margin-left:10px;">Baud:</label>
-                        <select id="uart_ubaud" title="Rate used to open the port and to check RXD. A loader write leaves this rate and uses 460800, then 230400, then 115200 if the loader or the fast link does not answer. The fast link is reliable through 460800. At 921600 a 256-byte frame usually misses. 1500000 stays on SWS. 2000000 does not start the loader.">
+                        <select id="uart_ubaud" title="Rate used to open the port and to check RXD. A loader write leaves this rate and uses 460800, then 230400, then 115200 if the loader or the fast link does not answer. The fast link is reliable through 460800. At 921600 a 256-byte frame usually misses. 921600 is the ceiling: above it SWS itself starts dropping bytes, and a write on TXD alone has nothing to read back.">
                             <option value="115200">115200</option>
                             <option value="230400">230400</option>
                             <option value="460800">460800</option>
                             <option value="921600" selected>921600</option>
-                            <option value="1500000">1500000</option>
-                            <option value="2000000">2000000</option>
                         </select>
                         <label for="uart_logbaud" style="min-width:auto; margin-left:10px;">Log baud:</label>
                         <select id="uart_logbaud" title="Firmware log on PB1. After a write the port is closed and reopened at this rate.">
@@ -2277,8 +2276,10 @@
             "Pulldown 100K": 2,
             "Pullup 10K": 3,
         };
-        const SIZEOF_DEFAULT_SETTINGS = 42;
+        // 44 since the record gained the button pin (2B) after the rotation byte.
+        const SIZEOF_DEFAULT_SETTINGS = 44;
         const SIZEOF_DEFAULT_SETTINGS_OLD = 41; // pre GUI-rotation-field firmware, still readable
+        const SIZEOF_BUTTON = 2;
         const DEFAULT_SETTINGS_CFG_VERSION = 2;
         const DEFAULT_SETTINGS_CFG_VERSION_OLD = 1;
         // 27 since the panel gained NO_DEEP_SLEEP. A firmware without it sends
@@ -6225,6 +6226,7 @@
                 defaultSettingsHex += toHexUint16LE(parseInt(document.getElementById('conf_ADC_pinout').value) || 0x0000);
                 defaultSettingsHex += toHexUint16LE(parseInt(document.getElementById('conf_UART_pinout').value) || 0x0000);
                 defaultSettingsHex += toHexUint8(parseInt(document.getElementById('conf_gui_rotation').value) || 0);
+                defaultSettingsHex += toHexUint16LE(parseInt(document.getElementById('conf_button_pinout').value) || 0x0000);
                 if (defaultSettingsHex.length !== SIZEOF_DEFAULT_SETTINGS * 2) {
                     throw new Error("Default settings constructed length mismatch");
                 }
@@ -6379,26 +6381,32 @@
                 // pinout at the end. Each combination has its own length.
                 const fixedPinouts = SIZEOF_LED_PINOUT + SIZEOF_NFC_PINOUT + SIZEOF_FLASH_PINOUT;
                 const rest = hexData.length / 2 - offset / 2;
-                let hasRotation, screenPinoutLen, hasSensor;
-                if (rest === 1 + SIZEOF_SCREEN_PINOUT + fixedPinouts + SIZEOF_SENSOR_PINOUT) {
-                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = true;
+                let hasRotation, screenPinoutLen, hasSensor, hasButton;
+                if (rest === 1 + SIZEOF_BUTTON + SIZEOF_SCREEN_PINOUT + fixedPinouts + SIZEOF_SENSOR_PINOUT) {
+                    hasRotation = true; hasButton = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = true;
+                } else if (rest === 1 + SIZEOF_BUTTON + SIZEOF_SCREEN_PINOUT + fixedPinouts) {
+                    hasRotation = true; hasButton = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = false;
+                } else if (rest === 1 + SIZEOF_SCREEN_PINOUT + fixedPinouts + SIZEOF_SENSOR_PINOUT) {
+                    hasRotation = true; hasButton = false; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = true;
                 } else if (rest === 1 + SIZEOF_SCREEN_PINOUT + fixedPinouts) {
-                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = false;
+                    hasRotation = true; hasButton = false; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = false;
                 } else if (rest === 1 + SIZEOF_SCREEN_PINOUT_OLD + fixedPinouts) {
-                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT_OLD; hasSensor = false;
+                    hasRotation = true; hasButton = false; screenPinoutLen = SIZEOF_SCREEN_PINOUT_OLD; hasSensor = false;
                 } else if (rest === SIZEOF_SCREEN_PINOUT_OLD + fixedPinouts) {
-                    hasRotation = false; screenPinoutLen = SIZEOF_SCREEN_PINOUT_OLD; hasSensor = false;
+                    hasRotation = false; hasButton = false; screenPinoutLen = SIZEOF_SCREEN_PINOUT_OLD; hasSensor = false;
                 } else {
-                    hasRotation = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = false;
+                    hasRotation = true; hasButton = true; screenPinoutLen = SIZEOF_SCREEN_PINOUT; hasSensor = false;
                     addLog(`Config payload is ${hexData.length / 2}B, which is no shape this page knows - reading it as the current one.`);
                 }
                 dynCfgHasSensor = hasSensor;
                 document.getElementById('conf_sensor_note').style.display = hasSensor ? 'none' : '';
                 if (hasRotation) {
                     document.getElementById('conf_gui_rotation').value = readUint8_internal();
-                } else {
+                }
+                document.getElementById('conf_button_pinout').value = hasButton ? readUint16LE_internal() : 0;
+                if (!hasRotation) {
                     document.getElementById('conf_gui_rotation').value = 0;
-                    const expectedNew = 2 + SIZEOF_DEFAULT_SETTINGS + 1 + SIZEOF_SCREEN_PINOUT + fixedPinouts;
+                    const expectedNew = 2 + SIZEOF_DEFAULT_SETTINGS + SIZEOF_SCREEN_PINOUT + fixedPinouts + SIZEOF_SENSOR_PINOUT;
                     addLog(`Received config is not the current version (received v${DEFAULT_SETTINGS_CFG_VERSION_OLD}, ${hexData.length / 2}B; expected v${DEFAULT_SETTINGS_CFG_VERSION}, ${expectedNew}B).`);
                 }
                 document.getElementById('conf_epd_pinout_enabled').checked = epdEnabled;
@@ -7106,15 +7114,25 @@
                 return await uartSerialController.write_raw(uart_sws_wr_addr(0x00b3, new Uint8Array([0x00])));
             }
 
-            async function uartSectorErase(addr) {
-                uartLog(`Erasing sector at 0x${uartHex(addr, 6)}...`);
+            async function uartEraseCmd(addr) {
                 await uartFlashWriteEnable();
                 await uartSerialController.write_raw(uart_sws_wr_addr(0x0d, new Uint8Array([0x00])));
                 await uartSerialController.write_raw(uart_sws_wr_addr(0x0c, new Uint8Array([0x20])));
                 await uartSerialController.write_raw(uart_sws_wr_addr(0x0c, new Uint8Array([(addr >> 16) & 0xff])));
                 await uartSerialController.write_raw(uart_sws_wr_addr(0x0c, new Uint8Array([(addr >> 8) & 0xff])));
-                await uartSerialController.write_raw(uart_sws_wr_addr(0x0c, new Uint8Array([addr & 0xff, 0x01])));
-                return await uartDelay(300);
+                return await uartSerialController.write_raw(uart_sws_wr_addr(0x0c, new Uint8Array([addr & 0xff, 0x01])));
+            }
+
+            /* twice: a lost or mangled erase command leaves the sector as it
+               was, and every page programmed into it then keeps the old bits.
+               The flash ignores the second command while it is busy, so a
+               sector that was erased pays nothing. 400 ms is the datasheet
+               ceiling for 4 KiB; 300 only covered the typical case. */
+            async function uartSectorErase(addr, twice) {
+                uartLog(`Erasing sector at 0x${uartHex(addr, 6)}...`);
+                await uartEraseCmd(addr);
+                if (twice) await uartEraseCmd(addr);
+                return await uartDelay(twice ? 400 : 300);
             }
 
             async function uartWriteFlashBlk(addr, data) {
@@ -7171,6 +7189,13 @@
             var portBuffer = 0;
             const TXD_BUFFER = 240;
             const RX_BUFFER = 65536;
+            /* 921600 is the ceiling for SWS. At 2000000 a blind write came
+               back 6 to 99 percent wrong on a CH340 while the page still said
+               OK, because without RXD nothing is read back. The baud list stops
+               at 921600; this clamp also covers a rate set some other way. */
+            const TXD_MAX_BAUD = 921600;
+            const TXD_SAFE_BAUD = 921600;
+            var txdBytesOut = 0;
             var fwLogOn = false;
             var fwLine = "";
             var fwSawName = false;
@@ -7332,7 +7357,7 @@
                 const version = u32(4);
                 const len = u32(8);
                 if (magic !== 0xABDC0E98) return fail("cfg not written yet");
-                if (version !== 21 || len < 102 || len > raw.length) return fail("cfg version " + version);
+                if ((version !== 21 && version !== 22) || len < 102 || len > raw.length) return fail("cfg version " + version);
                 let x = 0;
                 for (let i = 0; i < len - 1; i++) x ^= raw[i];
                 const crcOk = (x & 255) === raw[len - 1];
@@ -8154,37 +8179,73 @@
             async function prepareTxdPort() {
                 const selected = parseInt(uart_ubaud_select.value, 10) || 921600;
                 const onLadder = portBaud === 115200 || portBaud === 230400 || portBaud === 460800;
-                const want = (!swsOnly() && onLadder) ? portBaud : selected;
+                let want = (!swsOnly() && onLadder) ? portBaud : selected;
+                if (want > TXD_MAX_BAUD) {
+                    uartLog("SWS on TXD alone is not reliable at " + want
+                        + " baud and there is no way to read the result back. Using "
+                        + TXD_SAFE_BAUD + " instead.");
+                    want = TXD_SAFE_BAUD;
+                }
                 await stopRx();
                 fwLogOn = false;
-                if (portBaud === want && portBuffer === TXD_BUFFER) return;
+                if (portBaud === want && portBuffer === TXD_BUFFER) return want;
                 uartLog("TXD upload at " + want + " baud.");
                 await reopenAt(want, TXD_BUFFER);
+                return want;
+            }
+
+            /* The only thing holding a blind write together is that every
+               wait starts after the bytes have left. A port that queues more
+               than it sends lets write() return first, the wait after an erase
+               or a page is then already over, and the image ends up with a bad
+               CRC with nothing to show for it. One timed page tells the two
+               apart: the UART cannot move the bytes faster than its own rate. */
+            function txdPaceFault(bytes, ms, baud) {
+                const need = (bytes * 10 * 1000) / baud;
+                if (ms >= need * 0.6) return null;
+                return "The port is not pacing the write: a page of " + bytes
+                    + " bytes needs about " + Math.round(need) + " ms at " + baud
+                    + " baud and came back in " + Math.round(ms) + " ms. Every wait"
+                    + " after an erase or a page would run out before the flash sees"
+                    + " the data. Close the port, reload the page and open it again.";
             }
 
             async function writeTxdRange(addr, data, doneBase, total, doneLabel, settleMs) {
                 const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
                 const settle = settleMs == null ? 1500 : settleMs;
-                await prepareTxdPort();
+                const rate = await prepareTxdPort();
                 await uartActivate(uart_uatime_select.value);
                 await uartFlashWriteEnable();
                 await uartFlashUnlock();
                 await uartDelay(settle);
                 let pos = 0;
                 let erased = -1;
+                let paceChecked = false;
                 while (pos < u8.length) {
                     const at = addr + pos;
                     const sector = at & ~0xFFF;
                     if (sector !== erased) {
                         setFlashProgress(flashPct(doneBase + pos, total), "Erase 0x" + uartHex(sector, 6));
                         uartLog(Math.floor(flashPct(doneBase + pos, total)) + "% Flash Sector Erase at 0x" + uartHex(sector, 6));
-                        await uartSectorErase(sector);
+                        await uartSectorErase(sector, true);
                         erased = sector;
                         setFlashProgress(null, "Write 0x" + uartHex(sector, 6));
                     }
                     const n = Math.min(256, u8.length - pos);
-                    if (!pageIsBlank(u8, pos, n)) {
-                        await uartWriteFlashBlk(at, u8.subarray(pos, pos + n));
+                    /* Blank pages used to be skipped here. Nothing on this path
+                       can tell whether the erase took, and a page left out over
+                       stale bytes keeps them, so every page goes out again, the
+                       way it did before the loader was added. */
+                    const t0 = Date.now();
+                    txdBytesOut = 0;
+                    await uartWriteFlashBlk(at, u8.subarray(pos, pos + n));
+                    if (!paceChecked && n === 256) {
+                        paceChecked = true;
+                        const fault = txdPaceFault(txdBytesOut, Date.now() - t0, rate || activeBaud());
+                        if (fault) {
+                            uartLog(fault);
+                            throw new Error("port is not pacing the TXD write");
+                        }
                     }
                     pos += n;
                     setFlashProgress(flashPct(doneBase + pos, total), null);
@@ -8304,7 +8365,7 @@
                 try {
                     uartLog("Write " + uartFirmwareArray.byteLength + " bytes into Flash...");
                     await flashBytes(0, new Uint8Array(uartFirmwareArray), "Firmware written", 1500);
-                    uart_swrite_span.innerHTML = "FW Write OK";
+                    uart_swrite_span.innerHTML = txdOnly() ? "FW sent (unverified)" : "FW Write OK";
                     uartLog("Firmware flash Done (" + ((new Date().getTime() - t) / 1000.0) + " sec).");
                     return true;
                 } catch (error) {
@@ -8399,8 +8460,9 @@
                 const success = await uartFlashWrite();
                 if (success) {
                     if (txdOnly()) {
-                        uartLog("Firmware written.");
-                        uart_swrite_span.innerHTML = "FW OK! Done.";
+                        uartLog("Firmware sent on TXD. Nothing was read back, so this is not a verified write."
+                            + " Wire RXD to PB1 to have every sector checked.");
+                        uart_swrite_span.innerHTML = "FW sent (TXD only, unverified)";
                         try { await uartSoftResetMSU(); } catch (e) {}
                     } else {
                         uartLog("Firmware written. Starting it to read the BLE name and the log.");
@@ -8437,8 +8499,8 @@
                 const success = await writeDeviceTypeSettings(1);
                 if (success) {
                     if (txdOnly()) {
-                        uartLog("Type written.");
-                        uart_swrite_span.innerHTML = "Type OK! Done.";
+                        uartLog("Type sent on TXD. Nothing was read back, so this is not a verified write.");
+                        uart_swrite_span.innerHTML = "Type sent (TXD only, unverified)";
                         try { await uartSoftResetMSU(); } catch (e) {}
                     } else {
                         uartLog("Type written. Starting the firmware to read the BLE name and the log.");
@@ -8487,8 +8549,12 @@
                 }
 
                 if (txdOnly() && (fw_ok || type_ok)) {
-                    uartLog(fw_ok && type_ok ? "Firmware and device type written." : "Firmware written.");
-                    uart_swrite_span.innerHTML = fw_ok && type_ok ? "Flash & Type OK! Done." : "FW OK! Done (type failed).";
+                    uartLog((fw_ok && type_ok ? "Firmware and device type sent on TXD." : "Firmware sent on TXD.")
+                        + " Nothing was read back, so this is not a verified write."
+                        + " Wire RXD to PB1 to have every sector checked.");
+                    uart_swrite_span.innerHTML = fw_ok && type_ok
+                        ? "Flash & Type sent (TXD only, unverified)"
+                        : "FW sent (TXD only, unverified; type failed)";
                     try { await uartSoftResetMSU(); } catch (e) {}
                 } else if (fw_ok && type_ok) {
                     uartLog("Firmware and device type written. Starting the firmware to read the BLE name and the log.");
@@ -8766,6 +8832,7 @@
                     }
                 }
                 async write_raw(data) {
+                    txdBytesOut += data.length;
                     return await this.writer.write(data);
                 }
                 async reset(t_ms) {
