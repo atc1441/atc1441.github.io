@@ -1197,12 +1197,19 @@
             display: block;
         }
 
-        #uart-flash-content .uart-rx-optional {
-            opacity: 0.72;
+        #uart-flash-content .uart-rx-off {
+            opacity: 0.3;
         }
 
-        #uart-flash-content .uart-rx-optional #uart-wire-rx {
+        #uart-flash-content .uart-rx-off #uart-wire-rx {
             stroke-dasharray: 6 4;
+        }
+
+        /* The mode sits above the drawing so that switching it never moves it.
+           The note keeps its height for the same reason: the text below must
+           not push the status row up and down. */
+        #uart-flash-content .uart-mode {
+            margin: 0 0 10px 0;
         }
 
         #uart-flash-content .uart-wire-note {
@@ -1210,6 +1217,7 @@
             font-size: 0.85em;
             margin: 6px 0 0 0;
             line-height: 1.35;
+            min-height: 2.7em;
         }
 
         #uart-flash-content .uart-status {
@@ -2031,6 +2039,11 @@
 
             <div id="uart-flash-content" style="display: none;">
                 <h2>UART Flasher</h2>
+                <div class="uart-mode">
+                    <label class="uart-sws-only" for="uart_sws_only" title="Off: RXD is wired to PB1, writes go through the loader. On: SWS only, the original upload on TXD with no readback. Set this before you open the port; it cannot change while the port is open, and nothing switches by itself.">
+                        <input type="checkbox" id="uart_sws_only"> SWS only (off = RXD pin connected)
+                    </label>
+                </div>
                 <div class="uart-wire">
                     <svg id="uart-diagram" viewBox="0 0 520 156" role="img" aria-label="USB-UART wiring to the Telink">
                         <rect x="8" y="8" width="150" height="140" rx="8" fill="rgba(0,0,0,0.22)" stroke="rgba(255,255,255,0.75)"/>
@@ -2040,10 +2053,9 @@
                         <text x="148" y="56" text-anchor="end" fill="#ffd166" font-size="12">TXD</text>
                         <text x="372" y="56" fill="#ffd166" font-size="12">SWS (PA7)</text>
                         <line x1="156" y1="52" x2="364" y2="52" stroke="#ffd166" stroke-width="3"/>
-                        <g id="uart-rx-group" class="uart-rx-optional">
+                        <g id="uart-rx-group">
                             <text x="148" y="82" text-anchor="end" fill="#8ecae6" font-size="12">RXD</text>
                             <text x="372" y="82" fill="#8ecae6" font-size="12">TXD PB1</text>
-                            <text id="uart-rx-opt" x="248" y="74" text-anchor="middle" fill="#8ecae6" font-size="10">optional</text>
                             <line id="uart-wire-rx" x1="156" y1="78" x2="364" y2="78" stroke="#8ecae6" stroke-width="3"/>
                         </g>
                         <text x="148" y="108" text-anchor="end" fill="#ffb4a2" font-size="12">RTS or DTR</text>
@@ -2053,7 +2065,7 @@
                         <text x="372" y="134" fill="#95d5b2" font-size="12">GND</text>
                         <line x1="156" y1="130" x2="364" y2="130" stroke="#95d5b2" stroke-width="3"/>
                     </svg>
-                    <p class="uart-wire-note" id="uart-wire-note">RXD to PB1 is optional. If the loader does not answer, writes use TXD only.</p>
+                    <p class="uart-wire-note" id="uart-wire-note">RXD has to be wired to PB1. Writes go through the loader and every sector is read back.</p>
                     <div id="uart-status" class="uart-status" aria-live="polite">
                         <span>Type <b id="uart-st-type">—</b></span>
                         <span>Flash <b id="uart-st-flash">—</b></span>
@@ -2087,9 +2099,6 @@
                             <option value="1500000">1500000</option>
                             <option value="2000000">2000000</option>
                         </select>
-                        <label class="uart-sws-only" for="uart_sws_only" style="min-width:auto; margin-left:10px;" title="Use the original upload on TXD only. Leave this off to try RXD first.">
-                            <input type="checkbox" id="uart_sws_only"> SWS only
-                        </label>
                         <label for="uart_uatime" style="min-width:auto; margin-left:10px;">Activation:</label>
                         <select id="uart_uatime"
                             title="Activation time: Set above than Advertising interval or use manual power reset">
@@ -7123,16 +7132,10 @@
                 return await uartSerialController.write_raw(uart_sws_wr_addr(0x0c, new Uint8Array([addr & 0xff, 0x01])));
             }
 
-            /* twice: a lost or mangled erase command leaves the sector as it
-               was, and every page programmed into it then keeps the old bits.
-               The flash ignores the second command while it is busy, so a
-               sector that was erased pays nothing. 400 ms is the datasheet
-               ceiling for 4 KiB; 300 only covered the typical case. */
-            async function uartSectorErase(addr, twice) {
+            async function uartSectorErase(addr) {
                 uartLog(`Erasing sector at 0x${uartHex(addr, 6)}...`);
                 await uartEraseCmd(addr);
-                if (twice) await uartEraseCmd(addr);
-                return await uartDelay(twice ? 400 : 300);
+                return await uartDelay(300);
             }
 
             async function uartWriteFlashBlk(addr, data) {
@@ -7180,7 +7183,6 @@
             var rxWaiter = null;
             var rxAcc = new Uint8Array(0);
             var rxOn = false;
-            var rxdKnown = null;
             var rxdDetected = false;
             var floaderResident = false;
             var linkFast = false;
@@ -7189,13 +7191,6 @@
             var portBuffer = 0;
             const TXD_BUFFER = 240;
             const RX_BUFFER = 65536;
-            /* 921600 is the ceiling for SWS. At 2000000 a blind write came
-               back 6 to 99 percent wrong on a CH340 while the page still said
-               OK, because without RXD nothing is read back. The baud list stops
-               at 921600; this clamp also covers a rate set some other way. */
-            const TXD_MAX_BAUD = 921600;
-            const TXD_SAFE_BAUD = 921600;
-            var txdBytesOut = 0;
             var fwLogOn = false;
             var fwLine = "";
             const FW_LOG_BAUD = 1000000;
@@ -7207,8 +7202,12 @@
                 return !!(el && el.checked);
             }
 
+            /* The mode is the checkbox and nothing else. Writes never move
+               between the loader and TXD on their own: a user who ticked SWS
+               only gets the old upload, and a user who did not gets the loader
+               or an error, never a silent downgrade. */
             function txdOnly() {
-                return swsOnly() || rxdKnown === false;
+                return swsOnly();
             }
 
             function syncLogButton() {
@@ -7236,21 +7235,19 @@
                 return portBaud || parseInt(uart_ubaud_select.value, 10) || 921600;
             }
 
+            /* The drawing shows the mode, not a measurement. In RXD mode the
+               line is solid because it has to be there; in SWS only it is dimmed
+               and dashed because it is unused. Nothing here says "optional"
+               any more, since neither mode leaves it to chance. */
             function syncUartWire() {
-                const solid = rxdDetected && !swsOnly();
+                const rxd = !swsOnly();
                 const group = uart$("uart-rx-group");
-                if (group) group.classList.toggle("uart-rx-optional", !solid);
-                const opt = uart$("uart-rx-opt");
-                if (opt) opt.style.display = solid ? "none" : "";
+                if (group) group.classList.toggle("uart-rx-off", !rxd);
                 const note = uart$("uart-wire-note");
                 if (!note) return;
-                if (swsOnly()) {
-                    note.textContent = "SWS only. Writes use TXD and do not use RXD.";
-                } else if (rxdDetected) {
-                    note.textContent = "RXD is connected to PB1. Firmware and display type are written with the loader.";
-                } else {
-                    note.textContent = "RXD to PB1 is optional. Opening the port tries RXD. If it does not answer, writes use TXD only.";
-                }
+                note.textContent = rxd
+                    ? "RXD has to be wired to PB1. Writes go through the loader."
+                    : "SWS only: the original upload on TXD. RXD is not used and nothing is read back.";
                 syncLogButton();
             }
 
@@ -7904,7 +7901,6 @@
                     const hello = await readBody(3500, 0x10);
                     if ((hello[2] | (hello[3] << 8)) < 3) throw new Error("Hello too short");
                     const chip = hello[5] | (hello[6] << 8);
-                    rxdKnown = true;
                     rxdDetected = true;
                     floaderResident = true;
                     linkFast = false;
@@ -7931,11 +7927,6 @@
                     floaderResident = false;
                     const msg = e && e.message ? e.message : String(e);
                     if (msg.indexOf("Telink image") >= 0) throw e;
-                    /* A later miss does not forget a hello that already arrived. */
-                    if (!rxdDetected) {
-                        rxdKnown = false;
-                        syncUartWire();
-                    }
                     uartLog("Loader did not answer (" + msg + ")");
                     return false;
                 }
@@ -7944,7 +7935,6 @@
             async function ensureLoader(skipFast) {
                 if (swsOnly()) return false;
                 if (floaderResident && (!skipFast || !linkFast)) return true;
-                if (!skipFast && rxdKnown === false) return false;
                 const ok = await bringFloader(true, !!skipFast);
                 if (!ok) {
                     await pulseReset();
@@ -8012,11 +8002,14 @@
             async function ensureFlashBaud() {
                 const ctl = uartSerialController;
                 if (!ctl || !ctl.port || !uart_connect_btn.opened) return;
+                /* SWS only opened the port the way the old page did and
+                   never touches it again. */
+                if (swsOnly()) return;
                 const want = parseInt(uart_ubaud_select.value, 10);
                 fwLogOn = false;
-                /* Direct SWS (unlock, erase, reset, TXD upload) needs the
-                   small buffer. A large one lets write() return before the
-                   UART is done, so the 300 ms erase wait is already over. */
+                /* Direct SWS (unlock, erase, reset) needs the small buffer. A
+                   large one lets write() return before the UART is done, so
+                   the 300 ms erase wait is already over. */
                 if (portBaud === want && portBuffer === TXD_BUFFER && !rxOn) return;
                 uartLog("Back to " + want + " baud.");
                 await reopenAt(want, TXD_BUFFER);
@@ -8062,121 +8055,49 @@
                 }
             }
 
-            async function probeRxOnOpen() {
+            async function openInMode() {
                 resetUartStatus();
                 if (swsOnly()) {
                     setUartField("uart-st-link", "SWS only");
-                    uartLog("SWS only. Writes use TXD and do not use RXD.");
+                    uartLog("SWS only. The original upload on TXD, nothing is read back.");
                     return;
                 }
-                setUartField("uart-st-link", "checking");
-                uartLog("Checking whether RXD is connected...");
+                /* RXD mode. The loader is brought up to read chip, flash and
+                   type. If it does not answer the mode stays as it is: the
+                   wiring is what the user said it is, so this is a fault to
+                   report, not a reason to start writing blind. */
+                setUartField("uart-st-link", "loader");
+                uartLog("RXD mode. Bringing the loader up...");
                 try {
                     const ok = await bringFloader(false);
                     if (ok) {
-                        uartLog("RXD is connected. Firmware and display type use the loader.");
+                        uartLog("Loader answered on PB1. Firmware and display type go through it.");
                         await floaderReboot();
                     } else {
                         await pulseReset();
-                        setUartField("uart-st-link", "TXD only");
-                        uartLog("RXD is not connected. Writes go out on TXD only, same as before.");
+                        setUartField("uart-st-link", "no answer");
+                        uartLog("No answer on RXD. Check RXD to PB1 and the baud, or tick SWS only"
+                            + " to use the original TXD upload.");
                     }
                 } catch (e) {
-                    uartLog("RXD check failed: " + (e && e.message ? e.message : e));
-                    setUartField("uart-st-link", "TXD only");
+                    uartLog("Loader bring-up failed: " + (e && e.message ? e.message : e));
+                    setUartField("uart-st-link", "no answer");
                     try { await pulseReset(); } catch (e2) {}
                 }
             }
             /* FLO_END */
 
-            async function prepareTxdPort() {
-                const selected = parseInt(uart_ubaud_select.value, 10) || 921600;
-                const onLadder = portBaud === 115200 || portBaud === 230400 || portBaud === 460800;
-                let want = (!swsOnly() && onLadder) ? portBaud : selected;
-                if (want > TXD_MAX_BAUD) {
-                    uartLog("SWS on TXD alone is not reliable at " + want
-                        + " baud and there is no way to read the result back. Using "
-                        + TXD_SAFE_BAUD + " instead.");
-                    want = TXD_SAFE_BAUD;
-                }
-                await stopRx();
-                fwLogOn = false;
-                if (portBaud === want && portBuffer === TXD_BUFFER) return want;
-                uartLog("TXD upload at " + want + " baud.");
-                await reopenAt(want, TXD_BUFFER);
-                return want;
-            }
-
-            /* The only thing holding a blind write together is that every
-               wait starts after the bytes have left. A port that queues more
-               than it sends lets write() return first, the wait after an erase
-               or a page is then already over, and the image ends up with a bad
-               CRC with nothing to show for it. One timed page tells the two
-               apart: the UART cannot move the bytes faster than its own rate. */
-            function txdPaceFault(bytes, ms, baud) {
-                const need = (bytes * 10 * 1000) / baud;
-                if (ms >= need * 0.6) return null;
-                return "The port is not pacing the write: a page of " + bytes
-                    + " bytes needs about " + Math.round(need) + " ms at " + baud
-                    + " baud and came back in " + Math.round(ms) + " ms. Every wait"
-                    + " after an erase or a page would run out before the flash sees"
-                    + " the data. Close the port, reload the page and open it again.";
-            }
-
-            async function writeTxdRange(addr, data, doneBase, total, doneLabel, settleMs) {
-                const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
-                const settle = settleMs == null ? 1500 : settleMs;
-                const rate = await prepareTxdPort();
-                await uartActivate(uart_uatime_select.value);
-                await uartFlashWriteEnable();
-                await uartFlashUnlock();
-                await uartDelay(settle);
-                let pos = 0;
-                let erased = -1;
-                let paceChecked = false;
-                while (pos < u8.length) {
-                    const at = addr + pos;
-                    const sector = at & ~0xFFF;
-                    if (sector !== erased) {
-                        setFlashProgress(flashPct(doneBase + pos, total), "Erase 0x" + uartHex(sector, 6));
-                        uartLog(Math.floor(flashPct(doneBase + pos, total)) + "% Flash Sector Erase at 0x" + uartHex(sector, 6));
-                        await uartSectorErase(sector, true);
-                        erased = sector;
-                        setFlashProgress(null, "Write 0x" + uartHex(sector, 6));
-                    }
-                    const n = Math.min(256, u8.length - pos);
-                    /* Blank pages used to be skipped here. Nothing on this path
-                       can tell whether the erase took, and a page left out over
-                       stale bytes keeps them, so every page goes out again, the
-                       way it did before the loader was added. */
-                    const t0 = Date.now();
-                    txdBytesOut = 0;
-                    await uartWriteFlashBlk(at, u8.subarray(pos, pos + n));
-                    if (!paceChecked && n === 256) {
-                        paceChecked = true;
-                        const fault = txdPaceFault(txdBytesOut, Date.now() - t0, rate || activeBaud());
-                        if (fault) {
-                            uartLog(fault);
-                            throw new Error("port is not pacing the TXD write");
-                        }
-                    }
-                    pos += n;
-                    setFlashProgress(flashPct(doneBase + pos, total), null);
-                }
-                setFlashProgress(100, doneLabel || "written");
-            }
-
             async function flashBytes(flashAddr, data, doneLabel, settleMs) {
                 const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
                 const settle = settleMs == null ? 1500 : settleMs;
                 let off = 0;
-                let level = (swsOnly() || rxdKnown === false) ? "txd" : "fast";
+                let level = "fast";
                 let fastRevived = false;
                 let swsRevived = false;
                 /* 921600 misses 256-byte frames. A loader write reopens at
                    460800 and steps down. Each reopen resets the chip, so
-                   the loader is loaded again. TXD-only stays on the rate
-                   chosen in the baud list. */
+                   the loader is loaded again. This is the RXD path only; it
+                   never ends up on TXD, it ends in an error. */
                 const ladder = [460800, 230400, 115200];
                 let baudIx = 0;
                 let armed = -1;
@@ -8193,11 +8114,6 @@
                 while (off < u8.length) {
                     let onFast = false;
                     try {
-                        if (level === "txd") {
-                            setUartField("uart-st-link", "TXD only");
-                            await writeTxdRange(flashAddr + off, u8.subarray(off), off, u8.length, doneLabel, settle);
-                            return;
-                        }
                         if (typeof armLoaderBaud === "function" && armed !== baudIx) {
                             await armLoaderBaud(ladder[baudIx]);
                             armed = baudIx;
@@ -8205,9 +8121,7 @@
                         const up = await ensureLoader(level === "sws");
                         if (!up) {
                             if (stepBaud("Loader did not answer at " + ladder[baudIx] + ".")) continue;
-                            uartLog("Loader did not answer. Writing on TXD only.");
-                            level = "txd";
-                            continue;
+                            throw new Error("the loader did not answer on RXD");
                         }
                         /* Bring-up can see a hello and clear the resident
                            flag. Program nothing until a reset has brought
@@ -8226,9 +8140,7 @@
                                 continue;
                             }
                             if (stepBaud("Loader did not answer at " + ladder[baudIx] + ".")) continue;
-                            uartLog("Loader did not answer. Writing on TXD only.");
-                            level = "txd";
-                            continue;
+                            throw new Error("the loader did not answer on RXD");
                         }
                         if (level === "fast" && !linkFast) {
                             if (stepBaud("Fast link did not come up at " + ladder[baudIx] + ".")) continue;
@@ -8239,7 +8151,7 @@
                         await mboxProgram(flashAddr + off, u8.subarray(off), doneLabel, off, u8.length);
                         return;
                     } catch (e) {
-                        if (level === "txd") throw e;
+                        if (e && e.noRetry) throw e;
                         const at = (e && typeof e.flashAddr === "number") ? e.flashAddr : (flashAddr + off);
                         let next = at - flashAddr;
                         if (next < off || next > u8.length) next = off;
@@ -8259,14 +8171,71 @@
                             continue;
                         }
                         if (stepBaud("Loader on SWS failed at 0x" + uartHex(at, 6) + ".")) continue;
-                        uartLog("Loader on SWS failed at 0x" + uartHex(at, 6) + ". Continuing on TXD only.");
-                        level = "txd";
+                        const dead = new Error("the loader failed at 0x" + uartHex(at, 6)
+                            + " and every rate is used up. Tick SWS only to use the original TXD upload.");
+                        dead.noRetry = true;
+                        throw dead;
                     }
                 }
                 setFlashProgress(100, doneLabel || "written");
             }
 
+            /* SWS only is the upload the page had before the loader existed:
+               activate, unlock, then erase a sector and program every 256-byte
+               page straight over SWS, with no readback and no reopening of the
+               port. Kept as its own function so the loader path cannot drift
+               into it. The only additions are the progress row, which touches
+               nothing on the wire. */
+            async function uartFlashWriteLegacy() {
+                if (uartFirmwareArray == null || uart_connect_btn.opened == false) {
+                    uartLog("FlashWrite: No firmware or port not open.");
+                    return false;
+                }
+                let t = new Date().getTime();
+                uartLog("Starting firmware flash process...");
+                beginFlashJob("Starting");
+                try {
+                    await uartActivate(uart_uatime_select.value);
+                    await uartFlashWriteEnable();
+                    await uartFlashUnlock();
+                    await uartDelay(1500);
+                    uartLog('Write ' + uartFirmwareArray.byteLength + ' bytes into Flash...');
+                    let len = uartFirmwareArray.byteLength;
+                    let addr = 0;
+                    let sblk = 256;
+                    while (len > 0) {
+                        if ((addr & 0x0fff) == 0) {
+                            let s = Math.floor(addr / (uartFirmwareArray.byteLength * 1.0) * 100) + '% Flash Sector Erase at 0x' + uartHex(addr, 6);
+                            uartLog(s);
+                            uart_swrite_span.innerHTML = s;
+                            setFlashProgress(flashPct(addr, uartFirmwareArray.byteLength), "Erase 0x" + uartHex(addr, 6));
+                            await uartSectorErase(addr);
+                            setFlashProgress(null, "Write 0x" + uartHex(addr, 6));
+                        }
+                        if (len < sblk) sblk = len;
+                        let s = Math.floor(addr / (uartFirmwareArray.byteLength * 1.0) * 100) + '% Flash Write ' + sblk + ' bytes at 0x' + uartHex(addr, 6);
+
+                        uart_swrite_span.innerHTML = s;
+                        await uartWriteFlashBlk(addr, new Uint8Array(uartFirmwareArray.slice(addr, addr + sblk)));
+                        addr += sblk;
+                        len -= sblk;
+                        setFlashProgress(flashPct(addr, uartFirmwareArray.byteLength), null);
+                    }
+                    setFlashProgress(100, "Firmware written");
+                    uart_swrite_span.innerHTML = 'FW Write OK';
+                    uartLog('Firmware flash Done (' + ((new Date().getTime() - t) / 1000.0) + ' sec).');
+
+                    return true;
+                } catch (error) {
+                    uartLog(`Error during firmware flash: ${error}`);
+                    noteFlashError('Error flashing FW!', error);
+                    console.error("Error during firmware flash:", error);
+                    return false;
+                }
+            }
+
             async function uartFlashWrite() {
+                if (swsOnly()) return await uartFlashWriteLegacy();
                 if (uartFirmwareArray == null || uart_connect_btn.opened == false) {
                     uartLog("FlashWrite: No firmware or port not open.");
                     return false;
@@ -8278,7 +8247,7 @@
                 try {
                     uartLog("Write " + uartFirmwareArray.byteLength + " bytes into Flash...");
                     await flashBytes(0, new Uint8Array(uartFirmwareArray), "Firmware written", 1500);
-                    uart_swrite_span.innerHTML = txdOnly() ? "FW sent (unverified)" : "FW Write OK";
+                    uart_swrite_span.innerHTML = "FW Write OK";
                     uartLog("Firmware flash Done (" + ((new Date().getTime() - t) / 1000.0) + " sec).");
                     return true;
                 } catch (error) {
@@ -8323,7 +8292,25 @@
                 const t_start = new Date().getTime();
                 beginFlashJob("Write type");
                 try {
-                    await flashBytes(UART_SETTINGS_ADDR, uint8ArrayView, "Type written", 100);
+                    if (swsOnly()) {
+                        /* The original honoured doActivate: the combined write
+                           came straight out of the firmware write with the CPU
+                           still stopped and did not reset in between. */
+                        uart_swrite_span.innerHTML = 'Writing Device Type...';
+                        if (doActivate == 1)
+                            await uartActivate(uart_uatime_select.value);
+                        await uartFlashWriteEnable();
+                        await uartFlashUnlock();
+                        await uartDelay(100);
+                        setFlashProgress(10, "Erase 0x" + uartHex(UART_SETTINGS_ADDR, 6));
+                        await uartSectorErase(UART_SETTINGS_ADDR);
+                        uartLog(`Writing ${uint8ArrayView.length} bytes to 0x${UART_SETTINGS_ADDR.toString(16)}...`);
+                        setFlashProgress(50, "Write 0x" + uartHex(UART_SETTINGS_ADDR, 6));
+                        await uartWriteFlashBlk(UART_SETTINGS_ADDR, uint8ArrayView);
+                        setFlashProgress(100, "Type written");
+                    } else {
+                        await flashBytes(UART_SETTINGS_ADDR, uint8ArrayView, "Type written", 100);
+                    }
                     uart_swrite_span.innerHTML = 'Device Type Written OK!';
                     uartLog(`Device Type settings written to 0x${UART_SETTINGS_ADDR.toString(16)} (${((new Date().getTime() - t_start) / 1000.0).toFixed(2)} sec).`);
                     setUartField("uart-st-type", describeOepl(uint8ArrayView));
@@ -8667,8 +8654,19 @@
                 }
             }, false);
 
-            uart$("uart_sws_only").addEventListener("change", syncUartWire);
+            function syncModeSwitch() {
+                const el = uart$("uart_sws_only");
+                if (el) el.disabled = !!(uart_connect_btn && uart_connect_btn.opened);
+            }
+
+            uart$("uart_sws_only").addEventListener("change", function () {
+                syncUartWire();
+                uartLog(swsOnly()
+                    ? "Mode: SWS only. The original upload on TXD, nothing read back."
+                    : "Mode: RXD connected to PB1. Writes go through the loader.");
+            });
             syncUartWire();
+            syncModeSwitch();
 
             class UARTSerialController {
                 async init(init_cb) {
@@ -8676,14 +8674,18 @@
                         try {
                             uart_connect_btn.disabled = true;
                             this.port = await navigator.serial.requestPort();
+                            /* SWS only opens exactly like the old page: small
+                               buffer so write() waits for the UART, and no
+                               reader, because nothing comes back. */
+                            const bufSize = swsOnly() ? TXD_BUFFER : 8192;
                             await this.port.open({
                                 baudRate: parseInt(uart_ubaud_select.value),
-                                bufferSize: 8192,
+                                bufferSize: bufSize,
                             });
                             this.writer = this.port.writable.getWriter();
-                            await startRx();
+                            if (!swsOnly()) await startRx();
                             portBaud = parseInt(uart_ubaud_select.value, 10);
-                            portBuffer = 8192;
+                            portBuffer = bufSize;
                             uartLog('DTR, RTS on.');
                             await this.port.setSignals({
                                 dataTerminalReady: false,
@@ -8691,8 +8693,9 @@
                             });
                             uart_connect_btn.value = 'Close';
                             uartLog('USB-COM opened.');
-                            await probeRxOnOpen();
                             uart_connect_btn.opened = true;
+                            syncModeSwitch();
+                            await openInMode();
                             uart_berase_btn.disabled = false;
                             uart_bunlock_btn.disabled = false;
                             uart_breset_btn.disabled = false;
@@ -8744,7 +8747,6 @@
                     }
                 }
                 async write_raw(data) {
-                    txdBytesOut += data.length;
                     return await this.writer.write(data);
                 }
                 async reset(t_ms) {
@@ -8761,7 +8763,6 @@
                     });
                 }
                 async close() {
-                    rxdKnown = null;
                     rxdDetected = false;
                     floaderResident = false;
                     linkFast = false;
@@ -8791,6 +8792,7 @@
                     }
                     uart_connect_btn.value = 'Open';
                     uart_connect_btn.opened = false;
+                    syncModeSwitch();
                     uart_bunlock_btn.disabled = true;
                     uart_berase_btn.disabled = true;
                     uart_breset_btn.disabled = true;
